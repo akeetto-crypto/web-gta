@@ -102,6 +102,8 @@ export class Hud {
         <div class="menu-actions"><button id="play" disabled>Loading the native world…</button><button id="menu-map" hidden>Map</button><button id="new-game" hidden>New Game</button><button id="brief" hidden>Brief</button><button id="controls">Controls</button><button id="saves">Сохранения</button><button id="language">Language: English</button><button id="display">Display</button><button id="audio">Audio</button><button id="lighting">Lighting</button><button id="install" hidden>Add to Home screen</button></div>
         <details class="translation-tools"><summary>Инструменты перевода миссий</summary>
            <p>Каталог собирает оригинальные строки GXT по мере прохождения игры. Экспортируйте его после просмотра диалогов и заданий, переведите значения и импортируйте JSON обратно.</p>
+           <p>Локализация MSKL: Данил «Masakovske» Масуфранов. Тестирование: Юрий «SaH4RoK» Фадеев, Ирек «Harahetagu» Сафин, Эрик «stabzi» Галстян, Максим «666daisuke666» Попов. Адаптация для браузера: извлечение таблиц GXT в JSON и отдельная локальная загрузка шрифтов.</p>
+           <p>Лицензия перевода: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>. <a href="https://vk.com/msklocalisations" target="_blank" rel="noopener">Сообщество VK</a> · <a href="https://discord.gg/nJqBa62GJx" target="_blank" rel="noopener">Discord MSKL</a>.</p>
            <button id="export-translation-catalog" type="button">Экспортировать собранные фразы</button>
            <label>Импортировать русский перевод (JSON) <input id="translation-pack-file" type="file" accept="application/json,.json"></label>
            <p id="translation-pack-status" role="status"></p>
