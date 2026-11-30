@@ -1,7 +1,10 @@
 export type GameLanguage = 'en' | 'ru';
 
 const STORAGE_KEY = 'web-gta.language.v1';
+const TRANSLATIONS_KEY = 'web-gta.translations.ru.v1';
 let language: GameLanguage = 'en';
+let userTranslations: Record<string, string> = {};
+const collected = new Map<string, string>();
 const originalText = new WeakMap<Text, string>();
 
 const UI_RU: Readonly<Record<string, string>> = {
@@ -10,12 +13,12 @@ const UI_RU: Readonly<Record<string, string>> = {
   'Loading the native world…': 'Загрузка игрового мира…', Map: 'Карта', 'New Game': 'Новая игра',
   Brief: 'Задания', Controls: 'Управление', Display: 'Экран', Audio: 'Звук', Lighting: 'Освещение',
   'Add to Home screen': 'На экран «Домой»',
-  'On foot': 'Пешком', 'Vehicles': 'Транспорт', Boats: 'Лодки', Jetpack: 'Реактивный ранец',
+  'On foot': 'Пешком', Vehicles: 'Транспорт', Boats: 'Лодки', Jetpack: 'Реактивный ранец',
   Aircraft: 'Самолёты', Camera: 'Камера',
   'W A S D · Move': 'W A S D · движение', 'Shift · Sprint': 'Shift · бег', 'Space · Jump': 'Space · прыжок',
   'C · Crouch / Stand': 'C · присесть / встать', 'R · Reload': 'R · перезарядка', 'Ctrl · Fire / Use': 'Ctrl · огонь / действие',
   'Right mouse · Aim': 'Правая кнопка мыши · прицел', 'Left mouse while aiming · Fire': 'Левая кнопка при прицеливании · огонь',
-  'Wheel · Switch weapon': 'Колесо · смена оружия', '` · Arsenal': '` · арсенал',
+  'Wheel · Switch weapon': 'Колесо · смена оружия', '\` · Arsenal': '\` · арсенал',
   'W/S · Accelerate / Brake / Reverse': 'W/S · газ / тормоз / задний ход', 'A/D · Steer': 'A/D · поворот',
   'Space · Handbrake': 'Space · ручной тормоз', 'W/S · Throttle / Reverse': 'W/S · газ / назад',
   'Space · Brake': 'Space · тормоз', 'Ctrl · Drive-by': 'Ctrl · стрельба из лодки',
@@ -24,21 +27,7 @@ const UI_RU: Readonly<Record<string, string>> = {
   'W/S · Throttle': 'W/S · газ', 'A/D · Bank': 'A/D · крен', 'Q/E · Rudder': 'Q/E · руль направления',
   'G · Retractable gear': 'G · шасси', 'Ctrl · Mounted guns': 'Ctrl · бортовое оружие', 'B · Rockets': 'B · ракеты',
   'Home · Find CJ': 'Home · найти Си-Джея', 'Drag mouse · Look': 'Перетаскивание мышью · обзор',
-  'Escape · Pause': 'Escape · пауза'
-  'W A S D · Move  Shift · Sprint  Space · Jump  C · Crouch / Stand  R · Reload  Ctrl · Fire / Use  Right mouse · Aim  Left mouse while aiming · Fire  Wheel · Switch weapon  ` · Arsenal':
-    'W A S D · движение  Shift · бег  Space · прыжок  C · присесть / встать  R · перезарядка  Ctrl · огонь / действие  Правая кнопка мыши · прицел  Левая кнопка при прицеливании · огонь  Колесо · смена оружия  ` · арсенал',
-  'F · Enter / Exit nearest car  W/S · Accelerate / Brake / Reverse  A/D · Steer  Space · Handbrake':
-    'F · сесть в ближайшую машину / выйти  W/S · газ / тормоз / задний ход  A/D · поворот  Space · ручной тормоз',
-  'F · Board / Leave nearest runabout (leaving needs shallow water)  W/S · Throttle / Reverse  A/D · Steer  Space · Brake  Ctrl · Drive-by':
-    'F · сесть в ближайшую лодку / выйти (выход возможен на мелководье)  W/S · газ / назад  A/D · поворот  Space · тормоз  Ctrl · стрельба из лодки',
-  'W/S · Tilt forward / back  A/D · Strafe  Space · Ascend  Shift · Descend  F · Drop while standing still':
-    'W/S · наклон вперёд / назад  A/D · движение вбок  Space · подняться  Shift · опуститься  F · отпустить ранец на месте',
-  'W/S · Throttle  ↓/↑ · Nose up/down  A/D · Bank  Q/E · Rudder  G · Retractable gear  T · Hydra hover/forward mode  Ctrl · Mounted guns  B · Rockets  Space · Helicopter hover  Space · Ground brake  F · Exit after landing and stopping. Choose an aircraft from the full map to fly from Verdant Meadows.':
-    'W/S · газ  ↓/↑ · поднять / опустить нос  A/D · крен  Q/E · руль направления  G · шасси  T · режим вертикального взлёта «Гидры»  Ctrl · бортовое оружие  B · ракеты  Space · зависание вертолёта / тормоз на земле  F · выйти после посадки и остановки. Выберите самолёт на карте, чтобы вылететь с аэродрома Verdant Meadows.',
-  'M · Full map  Click map · Waypoint  Wheel / PgUp / PgDn · Zoom  Arrows · Pan  Home · Find CJ':
-    'M · карта  Нажатие на карту · метка маршрута  Колесо / PgUp / PgDn · масштаб  Стрелки · перемещение  Home · найти Си-Джея',
-  'V / Home · Camera distance  Drag mouse · Look  Middle mouse / Numpad 1 · Look behind  L · Lock pointer  Escape · Pause':
-    'V / Home · расстояние камеры  Перетаскивание мышью · обзор  Средняя кнопка / Numpad 1 · посмотреть назад  L · захват курсора  Escape · пауза',
+  'Escape · Pause': 'Escape · пауза',
   'Mouse sensitivity': 'Чувствительность мыши', 'Invert mouse vertically': 'Инвертировать мышь по вертикали',
   'Frame limiter (30 frames a second, as the PC original)': 'Ограничение частоты кадров (30 кадров/с, как в версии для ПК)',
   Subtitles: 'Субтитры', Radar: 'Радар', 'Map & blips': 'Карта и значки', 'Blips only': 'Только значки', Off: 'Выкл.',
@@ -52,6 +41,10 @@ const UI_RU: Readonly<Record<string, string>> = {
   'Clear object definitions': 'Сбросить определения объектов',
   'Open character workshop for this session': 'Открыть редактор персонажа для этой сессии',
   'Native world development': 'Разработка игрового мира',
+  'Mission translation tools': 'Инструменты перевода миссий',
+  'Export collected phrases': 'Экспортировать собранные фразы',
+  'Import Russian translations (JSON)': 'Импортировать русский перевод (JSON)',
+  'No phrases collected yet. Play through dialogue or mission scenes, then export again.': 'Фразы пока не собраны. Проиграйте диалоги или сцены заданий, затем экспортируйте каталог.',
 };
 
 const GXT_RU: Readonly<Record<string, string>> = {
@@ -68,6 +61,20 @@ const GXT_RU: Readonly<Record<string, string>> = {
   USJ_ALL: 'Все уникальные прыжки выполнены!',
 };
 
+function loadUserTranslations() {
+  try {
+    const raw = localStorage.getItem(TRANSLATIONS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const entries = Object.entries(parsed as Record<string, unknown>)
+        .filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+      userTranslations = Object.fromEntries(entries.map(([key, value]) => [key.toUpperCase(), value]));
+    }
+  } catch { userTranslations = {}; }
+}
+loadUserTranslations();
+
 export function getGameLanguage(): GameLanguage { return language; }
 
 export function getPreferredGameLanguage(): GameLanguage {
@@ -83,8 +90,34 @@ export function setGameLanguage(next: GameLanguage, persist = true): GameLanguag
   return language;
 }
 
+/** Record the real strings the game requests, so mission dialogue can be translated without guessing GXT keys. */
 export function translateGxt(key: string, value: string): string {
-  return language === 'ru' ? (GXT_RU[key.toUpperCase()] ?? value) : value;
+  const normalized = key.toUpperCase();
+  if (value && value !== key && !collected.has(normalized)) collected.set(normalized, value);
+  if (language !== 'ru') return value;
+  return userTranslations[normalized] ?? GXT_RU[normalized] ?? value;
+}
+
+export function collectedTranslationCatalog(): string {
+  const translations = Object.fromEntries([...collected.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify({ format: 'web-gta-translation-catalog-v1', language: 'ru', translations }, null, 2);
+}
+
+export function importRussianTranslations(json: string): number {
+  const parsed = JSON.parse(json) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Файл должен содержать JSON-объект.');
+  const record = parsed as Record<string, unknown>;
+  const source = record.translations && typeof record.translations === 'object' && !Array.isArray(record.translations)
+    ? record.translations as Record<string, unknown>
+    : record;
+  const entries = Object.entries(source).filter((entry): entry is [string, string] =>
+    typeof entry[1] === 'string' && /^[A-Z0-9_]+$/i.test(entry[0]) && entry[1].length <= 4000);
+  if (!entries.length) throw new Error('В файле не найдено переводов с ключами GXT.');
+  if (entries.length > 20000) throw new Error('Слишком много строк перевода.');
+  userTranslations = Object.fromEntries(entries.map(([key, value]) => [key.toUpperCase(), value]));
+  try { localStorage.setItem(TRANSLATIONS_KEY, JSON.stringify(userTranslations)); }
+  catch { throw new Error('Браузер не разрешил сохранить перевод.'); }
+  return entries.length;
 }
 
 export function applyHudLanguage(root: HTMLElement, next: GameLanguage): void {
@@ -98,8 +131,8 @@ export function applyHudLanguage(root: HTMLElement, next: GameLanguage): void {
     const trimmed = original.trim();
     const translated = next === 'ru' ? (UI_RU[trimmed] ?? trimmed) : trimmed;
     if (translated !== trimmed) {
-      const leading = original.match(/^\\s*/)?.[0] ?? '';
-      const trailing = original.match(/\\s*$/)?.[0] ?? '';
+      const leading = original.match(/^\s*/)?.[0] ?? '';
+      const trailing = original.match(/\s*$/)?.[0] ?? '';
       node.data = leading + translated + trailing;
     } else if (next === 'en') node.data = original;
   }
