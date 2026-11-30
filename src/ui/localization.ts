@@ -117,8 +117,9 @@ export function importRussianTranslations(json: string): number {
   const parsed = JSON.parse(json) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Файл должен содержать JSON-объект.');
   const record = parsed as Record<string, unknown>;
-  const source = record.translations && typeof record.translations === 'object' && !Array.isArray(record.translations)
-    ? record.translations as Record<string, unknown>
+  const candidate = record.translations ?? record.sourceStrings;
+  const source = candidate && typeof candidate === 'object' && !Array.isArray(candidate)
+    ? candidate as Record<string, unknown>
     : record;
   const entries = Object.entries(source).filter((entry): entry is [string, string] =>
     typeof entry[1] === 'string' &&
