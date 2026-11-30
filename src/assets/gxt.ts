@@ -43,6 +43,7 @@ export interface Gxt {
  /** CMissionTextOffsets: each mission table's name and file offset. */
  missions:ReadonlyMap<string,number>;
  bytes:Uint8Array;
+ characterMap:Readonly<Record<number,string>>;
 }
 const ascii=(b:Uint8Array,at:number,n:number)=>String.fromCharCode(...b.subarray(at,at+n));
 function readKeysAndText(b:Uint8Array,view:DataView,at:number,characterMap:Readonly<Record<number,string>>=GXT_CHARS):Map<number,string>{
