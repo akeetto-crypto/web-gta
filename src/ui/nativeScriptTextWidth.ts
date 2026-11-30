@@ -23,7 +23,8 @@ type ScriptFont=Pick<ScmIntroTextLine,'scale'|'fontStyle'|'proportional'|'textEd
 export function scriptFontGlyph(character:string,font:number){
  requireAsset(Number.isInteger(font)&&font>=0&&font<=3,'Unsupported script font style');
  const texture=font===2?0:font===3?1:font,metrics=NATIVE_FONT_METRICS[texture];let id=(gxtFontCode(character)-32)&0xffff;if(id===63)id=0;
- if(font===2||font===3){\n  // MSKL's Cyrillic glyphs occupy native atlas cells 96–143 directly; the PC sub-font remap is for Latin glyphs.\n  if(!/[А-Яа-яЁё]/.test(character))id=scriptSubFontCharacter(id,font===2?2:1);\n }
+ if(font===2||font===3){
+  // MSKL's Cyrillic glyphs occupy native atlas cells 96–143 directly; the PC sub-font remap is for Latin glyphs.\n  if(!/[А-Яа-яЁё]/.test(character))id=scriptSubFontCharacter(id,font===2?2:1);\n }
  else if(id===145)id=64;else if(id>155)id=0;
  const width=id===208?metrics.space:id===209?metrics.unproportional:metrics.widths[id];requireAsset(width!==undefined,'Unsupported native font glyph');
  return {texture,index:id,width};
