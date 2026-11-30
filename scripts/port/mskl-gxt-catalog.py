@@ -91,6 +91,26 @@ def main() -> None:
         "source": "MSKL american.gxt",
         "tableCounts": tables,
         "entries": entries,
+        "attribution": {
+            "translator": "Данил «Masakovske» Масуфранов",
+            "testing": [
+                "Данил «Masakovske» Масуфранов",
+                "Юрий «SaH4RoK» Фадеев",
+                "Ирек «Harahetagu» Сафин",
+                "Эрик «stabzi» Галстян",
+                "Максим «666daisuke666» Попов",
+            ],
+            "project": "Masakovske's Localisation (MSKL) for Grand Theft Auto: San Andreas",
+            "vk": "https://vk.com/msklocalisations",
+            "discord": "https://discord.gg/nJqBa62GJx",
+            "source_page": "https://libertycity.ru/files/gta-san-andreas/195788-mskl-rusifikator.html",
+        },
+        "license": "CC BY-NC-SA 4.0",
+        "modification_notice": (
+            "Modified format: extracted from MSKL american.gxt, decoded MSKL-specific "
+            "character bytes, and converted into a JSON catalog keyed by GXT hashes. "
+            "This derivative remains under CC BY-NC-SA 4.0."
+        ),
     }
     args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Exported {len(entries)} unique hashes from {len(tables)} GXT tables to {args.output}")
