@@ -32,8 +32,10 @@ describe('MSKL font metrics', () => {
       expect(scriptFontGlyph('Б', 0)).toMatchObject({ index: 96, width: metrics[0].widths[96] });
       expect(scriptFontGlyph('м', 2)).toMatchObject({ index: 143, width: metrics[0].widths[143] });
       expect(scriptFontGlyph('Ё', 1)).toMatchObject({ index: 32, width: metrics[1].widths[32] });
-      expect(scriptFontGlyph('ё', 0).index).toBe(scriptFontGlyph('e', 0).index);
-      expect(scriptFontGlyph('Ё', 2).index).toBe(scriptFontGlyph('E', 2).index);
+      expect(scriptFontGlyph('ё', 0).index).toBe(10);
+      expect(scriptFontGlyph('Ё', 0).index).toBe(32);
+      expect(scriptFontGlyph('ё', 2).index).toBe(10);
+      expect(scriptFontGlyph('Ё', 2).index).toBe(32);
     } finally {
       setNativeScriptFontMetrics();
     }
