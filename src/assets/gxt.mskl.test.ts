@@ -10,7 +10,7 @@ describe('MSKL GXT Cyrillic codepage', () => {
 
   it('keeps MSKL punctuation distinct from the PC font remapping', () => {
     expect(gxtCharsToText(Uint8Array.from([0x5b, 0x5d]), MSKL_GXT_CHARS)).toBe('[]');
-    expect(gxtCharsToText(Uint8Array.from([0x5b, 0x5d])).toBe('<>');
+    expect(gxtCharsToText(Uint8Array.from([0x5b, 0x5d]))).toBe('<>');
   });
 
   it('decodes Ё and ё from the MSKL punctuation slots', () => {
