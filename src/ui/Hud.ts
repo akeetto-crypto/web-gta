@@ -206,7 +206,8 @@ export class Hud {
       const file=translationFile.files?.[0];if(!file)return;
       void file.text().then(json=>{
         const count=importRussianTranslations(json);
-        translationStatus.textContent=`Импортировано переводов: ${count}. Новые строки появятся при следующем показе.`;
+        updateLanguage('ru');
+        translationStatus.textContent=`Импортировано переводов: ${count}. Русский язык включён.`;
       }).catch(error=>{
         translationStatus.textContent=error instanceof Error?error.message:'Не удалось прочитать файл перевода.';
       }).finally(()=>{translationFile.value='';});
