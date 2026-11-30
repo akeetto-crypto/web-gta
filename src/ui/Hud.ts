@@ -6,6 +6,7 @@ import type { DrawnHudBigMessages } from './nativeHudBigMessages';
 import {elementSize} from './elementSize';
 import type { Simulation } from '../simulation/Simulation';
 import {applyHudLanguage,collectedTranslationCatalog,getGameLanguage,getPreferredGameLanguage,importRussianTranslations} from './localization';
+import {clearMsklFontFiles,loadMsklFontFiles,saveMsklFontFiles,type MsklFontFiles} from './msklFontStorage';
 
 /** How far a box (a script menu) moves to stand clear of another (a touch screen's pause button) by `margin`: right if
  * it then fits across the screen, else down if it fits, else not at all. */
@@ -105,6 +106,13 @@ export class Hud {
            <label>Импортировать русский перевод (JSON) <input id="translation-pack-file" type="file" accept="application/json,.json"></label>
            <p id="translation-pack-status" role="status"></p>
          </details>
+         <details class="translation-tools"><summary>Шрифты MSKL</summary>
+           <p>Выберите оба файла из папки MSKL. Они сохраняются локально на этом устройстве; сами файлы не загружаются на сервер.</p>
+           <label>HD-шрифт MSKL (fonts.txd) <input id="mskl-font-txd" type="file" accept=".txd"></label>
+           <label>Метрики MSKL (fonts.dat) <input id="mskl-font-dat" type="file" accept=".dat,text/plain"></label>
+           <button id="mskl-font-clear" type="button">Вернуть стандартный шрифт</button>
+           <p id="mskl-font-status" role="status"></p>
+         </details>
          <div class="brief-panel" hidden aria-label="Brief"><ol></ol></div>
         <div class="save-slots-panel" hidden aria-label="Сохранения"><h2>Сохранения</h2><p>Три независимых слота на этом устройстве.</p><div id="save-slots-list"></div><p id="save-slots-status" role="status"></p></div>
         <div class="controls-panel" hidden><p><b>On foot</b> W A S D · Move &nbsp; Shift · Sprint &nbsp; Space · Jump &nbsp; C · Crouch / Stand &nbsp; R · Reload &nbsp; Ctrl · Fire / Use &nbsp; Right mouse · Aim &nbsp; Left mouse while aiming · Fire &nbsp; Wheel · Switch weapon &nbsp; &#96; · Arsenal</p><p><b>Vehicles</b> F · Enter / Exit nearest car &nbsp; W/S · Accelerate / Brake / Reverse &nbsp; A/D · Steer &nbsp; Space · Handbrake</p><p><b>Boats</b> F · Board / Leave nearest runabout (leaving needs shallow water) &nbsp; W/S · Throttle / Reverse &nbsp; A/D · Steer &nbsp; Space · Brake &nbsp; Ctrl · Drive-by</p><p><b>Jetpack</b> W/S · Tilt forward / back &nbsp; A/D · Strafe &nbsp; Space · Ascend &nbsp; Shift · Descend &nbsp; F · Drop while standing still</p><p><b>Aircraft</b> W/S · Throttle &nbsp; ↓/↑ · Nose up/down &nbsp; A/D · Bank &nbsp; Q/E · Rudder &nbsp; G · Retractable gear &nbsp; T · Hydra hover/forward mode &nbsp; Ctrl · Mounted guns &nbsp; B · Rockets &nbsp; Space · Helicopter hover &nbsp; Space · Ground brake &nbsp; F · Exit after landing and stopping. Choose an aircraft from the full map to fly from Verdant Meadows.</p><p><b>Map</b> M · Full map &nbsp; Click map · Waypoint &nbsp; Wheel / PgUp / PgDn · Zoom &nbsp; Arrows · Pan &nbsp; Home · Find CJ</p><p><b>Camera</b> V / Home · Camera distance &nbsp; Drag mouse · Look &nbsp; Middle mouse / Numpad 1 · Look behind &nbsp; L · Lock pointer &nbsp; Escape · Pause</p><p class="mouse-settings"><label>Mouse sensitivity <input type="range" id="mouse-sens" aria-label="Mouse sensitivity"></label> &nbsp; <label><input type="checkbox" id="mouse-invert"> Invert mouse vertically</label></p></div>
@@ -200,6 +208,29 @@ export class Hud {
       }).catch(error=>{
         translationStatus.textContent=error instanceof Error?error.message:'Не удалось прочитать файл перевода.';
       }).finally(()=>{translationFile.value='';});
+    });
+  }
+  /** Import the user's MSKL atlas and width tables without publishing the copyrighted binary files. */
+  bindMsklFontTools(onLoad:(files:MsklFontFiles)=>void|Promise<void>,onClear:()=>void|Promise<void>){
+    const status=this.element.querySelector<HTMLElement>('#mskl-font-status')!;
+    const bind=(id:string,field:'txd'|'fontsDat')=>{
+      const input=this.element.querySelector<HTMLInputElement>(id)!;
+      input.addEventListener('change',()=>{
+        const file=input.files?.[0];if(!file)return;
+        void (async()=>{
+          await saveMsklFontFiles(field==='txd'?{txd:new Uint8Array(await file.arrayBuffer())}:{fontsDat:new Uint8Array(await file.arrayBuffer())});
+          const stored=await loadMsklFontFiles();
+          if(!stored){status.textContent=field==='txd'?'Файл fonts.txd сохранён. Теперь выберите fonts.dat.':'Файл fonts.dat сохранён. Теперь выберите fonts.txd.';return;}
+          await onLoad(stored);
+          status.textContent='Шрифты MSKL подключены и сохранены на этом устройстве.';
+        })().catch(error=>{status.textContent=error instanceof Error?error.message:'Не удалось загрузить шрифты MSKL.';})
+          .finally(()=>{input.value='';});
+      });
+    };
+    bind('#mskl-font-txd','txd');bind('#mskl-font-dat','fontsDat');
+    this.element.querySelector<HTMLButtonElement>('#mskl-font-clear')!.addEventListener('click',()=>{
+      void clearMsklFontFiles().then(onClear).then(()=>{status.textContent='Локальные файлы MSKL удалены. Используется стандартный шрифт.';})
+        .catch(error=>{status.textContent=error instanceof Error?error.message:'Не удалось сбросить шрифт.';});
     });
   }
   /** Three local save slots: save the current state into any slot, or restart the game from a chosen slot. */
