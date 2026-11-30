@@ -30,6 +30,16 @@ test('writes into another slot temporarily without changing the active slot',()=
  expect(slots.getItem(PROGRESSION_KEY)).toBe('slot three');
 });
 
+test('switching slots blocks teardown autosaves from overwriting the destination',()=>{
+ const raw=memoryStorage(),slots=new SaveSlotStorage(raw);
+ slots.setItem(PROGRESSION_KEY,'current game');
+ slots.activateSlot(2);
+ slots.setItem(PROGRESSION_KEY,'stale pagehide save');
+ expect(raw.getItem(PROGRESSION_KEY+'.slot.1')).toBe('current game');
+ expect(raw.getItem(PROGRESSION_KEY+'.slot.2')).toBeNull();
+ expect(slots.activeSlot).toBe(2);
+});
+
 test('emptying a slot clears its metadata but does not touch the others',()=>{
  const raw=memoryStorage(),slots=new SaveSlotStorage(raw);
  slots.setItem(PROGRESSION_KEY,'slot one');
