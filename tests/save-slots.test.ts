@@ -11,9 +11,8 @@ test('migrates the legacy save to slot 1 and keeps other slots independent',()=>
  const slots=new SaveSlotStorage(raw);
  expect(slots.getItem(PROGRESSION_KEY)).toBe('{"version":1,"money":100}');
  expect(raw.getItem(PROGRESSION_KEY+'.slot.1')).toBe('{"version":1,"money":100}');
- slots.activateSlot(2);
- expect(slots.getItem(PROGRESSION_KEY)).toBeNull();
- slots.setItem(PROGRESSION_KEY,'{"version":1,"money":200}');
+ slots.writeToSlot(2,()=>slots.setItem(PROGRESSION_KEY,'{"version":1,"money":200}'));
+ expect(slots.getItem(PROGRESSION_KEY)).toBe('{"version":1,"money":100}');
  expect(slots.listSlots().map(s=>s.exists)).toEqual([true,true,false]);
  slots.activateSlot(1);
  expect(slots.getItem(PROGRESSION_KEY)).toBe('{"version":1,"money":100}');
