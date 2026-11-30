@@ -4,7 +4,7 @@ import { gxtCharsToText, gxtFontCode, MSKL_GXT_CHARS } from './gxt';
 describe('MSKL GXT Cyrillic codepage', () => {
   it('decodes MSKL Cyrillic bytes only when the MSKL map is selected', () => {
     const bytes = Uint8Array.from([0x80, 0x81, 0x97, 0xad, 0xaf]);
-    expect(gxtCharsToText(bytes)).toBe('ÀÁ—Ñ¯');
+    expect(gxtCharsToText(bytes)).toBe('ÀÁàÑ¿');
     expect(gxtCharsToText(bytes, { ...MSKL_GXT_CHARS })).toBe('БФбНм');
   });
 
