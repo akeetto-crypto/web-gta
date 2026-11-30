@@ -333,3 +333,10 @@ kbd{font:inherit}
    taller than that screen is wide: its words go by the 640-wide screen the width fits (448/640 of it), as a
    letterboxed screen would, not by the height that would make an area's name half the screen across. */
 @media(orientation:portrait){.touch{--hud-h:70vw}}
+
+.translation-tools{margin:14px 0 0;max-width:560px;color:#d9ddcc;font-size:13px;line-height:1.45}
+.translation-tools summary{cursor:pointer;color:#d7e5b4;font-weight:600}
+.translation-tools p{margin:8px 0;color:#b9c3ad}
+.translation-tools button,.translation-tools input{max-width:100%;margin:6px 0;color:#d7e5b4}
+.translation-tools label{display:block;margin-top:8px}
+#translation-pack-status{overflow-wrap:anywhere}
