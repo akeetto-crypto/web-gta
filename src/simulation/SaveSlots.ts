@@ -54,7 +54,6 @@ export class SaveSlotStorage {
    const slot=index+1,raw=this.storage.getItem(this.slotKey(slot));
    let updatedAt:number|undefined;
    try{const meta=JSON.parse(this.storage.getItem(this.metaKey(slot))??'null');if(Number.isFinite(meta?.updatedAt))updatedAt=meta.updatedAt;}catch{}
-   if(raw&&updatedAt===undefined){try{const saved=JSON.parse(raw);if(Number.isSafeInteger(saved.revision))updatedAt=undefined;}catch{}}
    return {slot,exists:!!raw,updatedAt};
   });
  }
