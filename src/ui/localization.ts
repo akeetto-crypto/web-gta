@@ -38,7 +38,7 @@ const UI_RU: Readonly<Record<string, string>> = {
   'Imported object definitions': 'Импортированные объекты', 'Local OBJECT.DAT': 'Локальный OBJECT.DAT',
   'Clear object definitions': 'Сбросить определения объектов',
   'Open character workshop for this session': 'Открыть редактор персонажа для этой сессии',
-  'Native world development': 'Разработка игрового мира', 'Add to Home screen': 'Добавить на экран «Домой»',
+  'Native world development': 'Разработка игрового мира',
 };
 
 const GXT_RU: Readonly<Record<string, string>> = {
