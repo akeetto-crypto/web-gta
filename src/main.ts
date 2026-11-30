@@ -42,6 +42,7 @@ import {NativeShinyTexts} from './render/NativeShinyTexts';
 import {pedSignalQuad,type ShinyQuad} from './world/nativeShinyTexts';
 import {nativeWeaponMovement} from './weapons/nativeWeaponMovement';
 import {Progression} from './simulation/Progression';
+import {SaveSlotStorage} from './simulation/SaveSlots';
 /** A script heading, degrees clockwise from north, as the yaw the browser turns bodies by. */
 const scriptYaw=(degrees:number)=>degrees*Math.PI/180+Math.PI;
 /** SET_CHAR_ROTATION's x and y in degrees as a tilt in radians, none when both are nought. */
@@ -1224,12 +1225,13 @@ async function boot() {
   carDamageHost.fullCompletion=weapons.inventory.fullCompletion;carDamageHost.headScriptName=()=>mission?.runtime.headName;carDamageHost.addPropertyDamage=dollars=>mission?.runtime.game.stats.increment(STAT_COST_OF_PROPERTY_DAMAGED,dollars);
   // SET_RAILTRACK_RESISTANCE_MULT's multiplier on CVehicle::ms_fRailTrackResistance.
   railTrackResistance.multiplier=()=>mission?.runtime.game.railTrackResistanceMultiplier??1;
-  let progressStorage:Storage|undefined;try{progressStorage=localStorage;}catch{}
+  let progressStorage:SaveSlotStorage|undefined;try{progressStorage=new SaveSlotStorage(localStorage);}catch{}
   // A New Game whose old save could not be cleared comes back with ?new-game: the old progress is not read, and the
   // flag leaves the address so a later reload loads what the new game has saved since.
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
+  if(progressStorage)hud.bindSaveSlots(progressStorage,slot=>progression.saveToSlot(slot),slot=>{progressStorage!.activateSlot(slot);location.reload();});
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
