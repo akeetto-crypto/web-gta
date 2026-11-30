@@ -61,7 +61,8 @@ export function readGxt(b:Uint8Array,encoding:'pc'|'mskl'='pc'):Gxt{
  const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
  requireAsset(view.getUint16(2,true)===8,'Only 8-bit GXT files are supported (the PC game encoding).');
  requireAsset(ascii(b,4,4)==='TABL','GXT lacks TABL.');
- const characterMap=encoding==='mskl'?{...GXT_CHARS,...MSKL_GXT_CHARS}:GXT_CHARS;\n const size=view.getUint32(8,true),missions=new Map<string,number>();let main:Map<number,string>|undefined;
+ const characterMap=encoding==='mskl'?{...GXT_CHARS,...MSKL_GXT_CHARS}:GXT_CHARS;
+ const size=view.getUint32(8,true),missions=new Map<string,number>();let main:Map<number,string>|undefined;
  for(let i=0;i<size/12;i++){
   const at=12+i*12,name=ascii(b,at,8).replace(/\0.*$/,''),offset=view.getUint32(at+8,true);
   if(name==='MAIN')main=readKeysAndText(b,view,offset,characterMap);else missions.set(name,offset);
