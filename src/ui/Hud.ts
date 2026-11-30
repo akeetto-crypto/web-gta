@@ -188,7 +188,7 @@ export class Hud {
         actions.append(saveButton,loadButton);row.append(heading,detail,actions);list.append(row);
       }
     };
-    this.button('saves').onclick=()=>{const panel=this.element.querySelector<HTMLElement>('.save-slots-panel')!;if(panel.hidden)refresh();};
+    this.button('saves').addEventListener('click',()=>refresh());
     refresh();
   }
   bindAudio(settings: AudioSettings, update: (settings: AudioSettings) => void) {
