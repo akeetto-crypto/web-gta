@@ -11,6 +11,8 @@ const validSlot=(slot:number)=>Number.isInteger(slot)&&slot>=1&&slot<=SAVE_SLOT_
 /** Implements the small Storage surface Progression already uses, routing its one key to the selected slot. */
 export class SaveSlotStorage {
  private active:number;
+ /** Once a slot is selected for loading, ignore teardown autosaves from the game session being left. */
+ private switching=false;
  constructor(private readonly storage:StorageLike){
   const stored=Number(storage.getItem(ACTIVE_SLOT_KEY));
   this.active=validSlot(stored)?stored:1;
@@ -31,6 +33,7 @@ export class SaveSlotStorage {
  }
  setItem(key:string,value:string):void{
   if(key!==PROGRESSION_KEY){this.storage.setItem(key,value);return;}
+  if(this.switching)return;
   this.storage.setItem(this.slotKey(this.active),value);
   if(value){this.storage.setItem(this.metaKey(this.active),JSON.stringify({updatedAt:Date.now()}));}
   else this.storage.removeItem(this.metaKey(this.active));
@@ -44,7 +47,7 @@ export class SaveSlotStorage {
  /** Select a slot for the next game load. The caller should reload after selecting it. */
  activateSlot(slot:number):void{
   if(!validSlot(slot))throw new RangeError('Invalid save slot');
-  this.active=slot;this.storage.setItem(ACTIVE_SLOT_KEY,String(slot));
+  this.active=slot;this.switching=true;this.storage.setItem(ACTIVE_SLOT_KEY,String(slot));
  }
  listSlots():SaveSlotSummary[]{
   return Array.from({length:SAVE_SLOT_COUNT},(_,index)=>{
