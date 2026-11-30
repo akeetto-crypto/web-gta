@@ -50,7 +50,7 @@ def read_table(data: bytes, table_offset: int, skip_name: bool) -> dict[str, str
         start = text_base + text_offset
         if start >= len(data):
             continue
-        end = data.find(b"\\0", start)
+        end = data.find(b"\0", start)
         if end < 0:
             continue
         entries[f"{hash_value:08X}"] = decode_mskl(data[start:end])
@@ -68,7 +68,7 @@ def convert(path: Path) -> tuple[dict[str, str], dict[str, int]]:
     counts: dict[str, int] = {}
     for index in range(directory_size // 12):
         at = 12 + index * 12
-        name = data[at:at + 8].split(b"\\0", 1)[0].decode("ascii", "replace")
+        name = data[at:at + 8].split(b"\0", 1)[0].decode("ascii", "replace")
         offset = u32(data, at + 8)
         entries = read_table(data, offset, skip_name=name != "MAIN")
         counts[name] = len(entries)
