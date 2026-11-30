@@ -70,7 +70,7 @@ export class NativeText {
   if(!key||key[0]===' ')return '';
   const hash=gxtKeyHash(key),touch=touchText&&controlNaming()==='touch'?touchText:undefined;
   const value=touch?.MAIN?.[hash]??this.gxt.main.get(hash)??(this.mission&&touch?.[this.mission.name]?.[hash])??this.mission?.table.get(hash)??'';
-  return translateGxt(key,value);
+  return translateGxt(key,value,hash);
  }
  /** Whether a key is in MAIN or the loaded mission table. */
  has(key:string){const hash=gxtKeyHash(key);return this.gxt.main.has(hash)||!!this.mission?.table.has(hash);}
