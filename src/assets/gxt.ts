@@ -43,7 +43,7 @@ export interface Gxt {
  /** CMissionTextOffsets: each mission table's name and file offset. */
  missions:ReadonlyMap<string,number>;
  bytes:Uint8Array;
- characterMap:Readonly<Record<number,string>>;
+ characterMap?:Readonly<Record<number,string>>;
 }
 const ascii=(b:Uint8Array,at:number,n:number)=>String.fromCharCode(...b.subarray(at,at+n));
 function readKeysAndText(b:Uint8Array,view:DataView,at:number,characterMap:Readonly<Record<number,string>>=GXT_CHARS):Map<number,string>{
@@ -94,7 +94,7 @@ export class NativeText {
   const offset=this.gxt.missions.get(name);
   requireAsset(offset!==undefined,`GXT has no mission table ${name}.`);
   const b=this.gxt.bytes,view=new DataView(b.buffer,b.byteOffset,b.byteLength);
-  this.mission={name,table:readKeysAndText(b,view,offset+8,this.gxt.characterMap)};
+  this.mission={name,table:readKeysAndText(b,view,offset+8,this.gxt.characterMap??GXT_CHARS)};
  }
  get missionName(){return this.mission?.name??'';}
 }
