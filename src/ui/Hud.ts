@@ -5,7 +5,7 @@ import { NativeHudNames } from './nativeHudNames';
 import type { DrawnHudBigMessages } from './nativeHudBigMessages';
 import {elementSize} from './elementSize';
 import type { Simulation } from '../simulation/Simulation';
-import {applyHudLanguage,getGameLanguage,getPreferredGameLanguage} from './localization';
+import {applyHudLanguage,collectedTranslationCatalog,getGameLanguage,getPreferredGameLanguage,importRussianTranslations} from './localization';
 
 /** How far a box (a script menu) moves to stand clear of another (a touch screen's pause button) by `margin`: right if
  * it then fits across the screen, else down if it fits, else not at all. */
@@ -175,6 +175,26 @@ export class Hud {
     const updateLanguage=(next:'en'|'ru')=>{applyHudLanguage(this.element,next);languageButton.textContent=next==='ru'?'Язык: Русский':'Language: English';};
     languageButton.onclick=()=>updateLanguage(getGameLanguage()==='en'?'ru':'en');
     updateLanguage(getPreferredGameLanguage());
+    const translationStatus=this.element.querySelector<HTMLElement>('#translation-pack-status')!;
+    this.element.querySelector<HTMLButtonElement>('#export-translation-catalog')!.onclick=()=>{
+      const catalog=collectedTranslationCatalog();
+      const count=Object.keys((JSON.parse(catalog) as {sourceStrings:Record<string,string>}).sourceStrings).length;
+      if(!count){translationStatus.textContent='Фразы пока не собраны. Сначала запустите игру и просмотрите диалоги или задания.';return;}
+      const blob=new Blob([catalog],{type:'application/json;charset=utf-8'});
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='web-gta-ru-source-catalog.json';link.click();URL.revokeObjectURL(url);
+      translationStatus.textContent=`Экспортировано фраз: ${count}. Это исходный каталог, а не готовый перевод.`;
+    };
+    const translationFile=this.element.querySelector<HTMLInputElement>('#translation-pack-file')!;
+    translationFile.addEventListener('change',()=>{
+      const file=translationFile.files?.[0];if(!file)return;
+      void file.text().then(json=>{
+        const count=importRussianTranslations(json);
+        translationStatus.textContent=`Импортировано переводов: ${count}. Новые строки появятся при следующем показе.`;
+      }).catch(error=>{
+        translationStatus.textContent=error instanceof Error?error.message:'Не удалось прочитать файл перевода.';
+      }).finally(()=>{translationFile.value='';});
+    });
   }
   /** Three local save slots: save the current state into any slot, or restart the game from a chosen slot. */
   bindSaveSlots(storage:{activeSlot:number;listSlots:()=>{slot:number;exists:boolean;updatedAt?:number}[]},save:(slot:number)=>boolean,load:(slot:number)=>void){
