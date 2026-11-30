@@ -1191,6 +1191,15 @@ async function boot() {
   const shownScript={brief:'',big:['','','','','','',''],help:'',helpRevision:0};
   // CHud::DrawScriptText's two passes: the script's DISPLAY_TEXT lines and boxes under and over the screen fade.
   const scriptText=new ScriptTextLayer(hud.element.querySelector('.screen-fade')!,hud.element.querySelector('.screen-fade')!);
+  hud.bindMsklFontTools(async files=>{
+    const {loadMsklNativeScriptFonts}=await import('./ui/NativeScriptFonts');
+    scriptText.setFonts(loadMsklNativeScriptFonts(files.txd,files.fontsDat));
+  },async()=>{
+    scriptText.loadFonts(async()=>{
+      const {loadNativeScriptFonts}=await import('./ui/NativeScriptFonts');
+      return loadNativeScriptFonts(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href);
+    });
+  });
   let nativeScriptSpriteError:string|undefined;
   hud.messageClock=()=>gameTimeMs;
   // CGarages::TriggerMessage for 5 s (the garages' own line; a world without a script gets the prompt line instead).
@@ -2341,8 +2350,18 @@ async function boot() {
   void defaultObjectDefs.then(defs=>{if(alive&&defs&&!localObjectDefs)importedScene?.setObjectData(defs);});
   let resolvedObjectDefs:ReadonlyMap<string,import('./assets/objectData').ObjectDataRecord>|undefined;
   void defaultObjectDefs.then(defs=>{resolvedObjectDefs=defs;});
-  void afterStartPackage.then(()=>{
-    if(alive)scriptText.loadFonts(async()=>{const {loadNativeScriptFonts}=await import('./ui/NativeScriptFonts');return loadNativeScriptFonts(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href);});
+  void afterStartPackage.then(async()=>{
+    if(!alive)return;
+    const base=new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href;
+    const [{loadNativeScriptFonts,loadMsklNativeScriptFonts},{loadMsklFontFiles}]=await Promise.all([
+      import('./ui/NativeScriptFonts'),import('./ui/msklFontStorage')
+    ]);
+    if(!alive)return;
+    try{
+      const stored=await loadMsklFontFiles();
+      if(alive&&stored){scriptText.setFonts(loadMsklNativeScriptFonts(stored.txd,stored.fontsDat));return;}
+    }catch{/* A damaged local override must not prevent the standard PC font from loading. */}
+    if(alive)scriptText.loadFonts(()=>loadNativeScriptFonts(base));
   });
   void afterStartPackage.then(async()=>{const {createNativeScriptSprites}=await import('./ui/NativeScriptSprites');if(alive)scriptText.setSprites(createNativeScriptSprites(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href));}).catch(error=>{nativeScriptSpriteError=String(error);});
   /** CObject health per placed prop collider. A prop reinstalled after streaming starts over, as a recreated CObject does. */
