@@ -115,8 +115,7 @@ export function importRussianTranslations(json: string): number {
   if (!entries.length) throw new Error('В файле не найдено переводов с ключами GXT.');
   if (entries.length > 20000) throw new Error('Слишком много строк перевода.');
   userTranslations = Object.fromEntries(entries.map(([key, value]) => [key.toUpperCase(), value]));
-  try { localStorage.setItem(TRANSLATIONS_KEY, JSON.stringify(userTranslations)); }
-  catch { throw new Error('Браузер не разрешил сохранить перевод.'); }
+  try { localStorage.setItem(TRANSLATIONS_KEY, JSON.stringify(userTranslations)); } catch { /* Imported translations remain active for this session. */ }
   return entries.length;
 }
 
