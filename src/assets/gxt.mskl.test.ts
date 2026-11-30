@@ -14,8 +14,9 @@ describe('MSKL GXT Cyrillic codepage', () => {
   });
 
   it('decodes Ё and ё from the MSKL punctuation slots', () => {
-    expect(gxtCharsToText(Uint8Array.from([0x28, 0x40]), MSKL_GXT_CHARS)).toBe('ёЁ');
-    expect(gxtFontCode('ё')).toBe(0x28);
+    expect(gxtCharsToText(Uint8Array.from([0x2a, 0x40]), MSKL_GXT_CHARS)).toBe('ёЁ');
+    expect(gxtFontCode('ё')).toBe(0x2a);
+    expect(gxtCharsToText(Uint8Array.from([0x28, 0x29]), MSKL_GXT_CHARS)).toBe('()');
     expect(gxtFontCode('Ё')).toBe(0x40);
   });
 
