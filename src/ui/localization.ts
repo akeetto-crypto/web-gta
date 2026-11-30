@@ -64,7 +64,8 @@ const GXT_RU: Readonly<Record<string, string>> = {
 /** GXT catalog keys may be symbolic names or numeric hashes. Normalize hex/decimal hashes to unsigned decimal. */
 function normalizeTranslationKey(key: string): string {
   const trimmed = key.trim();
-  if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);\n  if (/^[0-9a-f]{8}$/i.test(trimmed)) return String(parseInt(trimmed, 16) >>> 0);
+  if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);
+  if (/^[0-9a-f]{8}$/i.test(trimmed)) return String(parseInt(trimmed, 16) >>> 0);
   if (/^\d{1,10}$/.test(trimmed)) return String(Number(trimmed) >>> 0);
   return trimmed.toUpperCase();
 }
