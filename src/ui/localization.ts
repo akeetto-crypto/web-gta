@@ -100,7 +100,7 @@ export function translateGxt(key: string, value: string): string {
 
 export function collectedTranslationCatalog(): string {
   const translations = Object.fromEntries([...collected.entries()].sort(([a], [b]) => a.localeCompare(b)));
-  return JSON.stringify({ format: 'web-gta-translation-catalog-v1', language: 'ru', translations }, null, 2);
+  return JSON.stringify({ format: 'web-gta-translation-catalog-v1', language: 'ru', sourceStrings: translations }, null, 2);
 }
 
 export function importRussianTranslations(json: string): number {
