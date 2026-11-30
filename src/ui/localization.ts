@@ -12,6 +12,19 @@ const UI_RU: Readonly<Record<string, string>> = {
   'Add to Home screen': 'На экран «Домой»',
   'On foot': 'Пешком', 'Vehicles': 'Транспорт', Boats: 'Лодки', Jetpack: 'Реактивный ранец',
   Aircraft: 'Самолёты', Camera: 'Камера',
+  'W A S D · Move': 'W A S D · движение', 'Shift · Sprint': 'Shift · бег', 'Space · Jump': 'Space · прыжок',
+  'C · Crouch / Stand': 'C · присесть / встать', 'R · Reload': 'R · перезарядка', 'Ctrl · Fire / Use': 'Ctrl · огонь / действие',
+  'Right mouse · Aim': 'Правая кнопка мыши · прицел', 'Left mouse while aiming · Fire': 'Левая кнопка при прицеливании · огонь',
+  'Wheel · Switch weapon': 'Колесо · смена оружия', '` · Arsenal': '` · арсенал',
+  'W/S · Accelerate / Brake / Reverse': 'W/S · газ / тормоз / задний ход', 'A/D · Steer': 'A/D · поворот',
+  'Space · Handbrake': 'Space · ручной тормоз', 'W/S · Throttle / Reverse': 'W/S · газ / назад',
+  'Space · Brake': 'Space · тормоз', 'Ctrl · Drive-by': 'Ctrl · стрельба из лодки',
+  'W/S · Tilt forward / back': 'W/S · наклон вперёд / назад', 'A/D · Strafe': 'A/D · движение вбок',
+  'Space · Ascend': 'Space · подняться', 'Shift · Descend': 'Shift · опуститься',
+  'W/S · Throttle': 'W/S · газ', 'A/D · Bank': 'A/D · крен', 'Q/E · Rudder': 'Q/E · руль направления',
+  'G · Retractable gear': 'G · шасси', 'Ctrl · Mounted guns': 'Ctrl · бортовое оружие', 'B · Rockets': 'B · ракеты',
+  'Home · Find CJ': 'Home · найти Си-Джея', 'Drag mouse · Look': 'Перетаскивание мышью · обзор',
+  'Escape · Pause': 'Escape · пауза'
   'W A S D · Move  Shift · Sprint  Space · Jump  C · Crouch / Stand  R · Reload  Ctrl · Fire / Use  Right mouse · Aim  Left mouse while aiming · Fire  Wheel · Switch weapon  ` · Arsenal':
     'W A S D · движение  Shift · бег  Space · прыжок  C · присесть / встать  R · перезарядка  Ctrl · огонь / действие  Правая кнопка мыши · прицел  Левая кнопка при прицеливании · огонь  Колесо · смена оружия  ` · арсенал',
   'F · Enter / Exit nearest car  W/S · Accelerate / Brake / Reverse  A/D · Steer  Space · Handbrake':
