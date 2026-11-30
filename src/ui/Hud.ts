@@ -5,6 +5,7 @@ import { NativeHudNames } from './nativeHudNames';
 import type { DrawnHudBigMessages } from './nativeHudBigMessages';
 import {elementSize} from './elementSize';
 import type { Simulation } from '../simulation/Simulation';
+import {applyHudLanguage,getGameLanguage,getPreferredGameLanguage} from './localization';
 
 /** How far a box (a script menu) moves to stand clear of another (a touch screen's pause button) by `margin`: right if
  * it then fits across the screen, else down if it fits, else not at all. */
@@ -97,7 +98,7 @@ export class Hud {
       <div class="onboarding"><span>W A S D</span> move <b>·</b> <span>SHIFT</span> sprint <b>·</b> <span>SPACE</span> jump <b>·</b> <span>C</span> crouch <b>·</b> drag to look <b>·</b> <span>&#96;</span> arsenal <b>·</b> <span>F</span> enter car <b>·</b> <span>M</span> map</div>
       <div class="menu-backdrop"><section class="menu" aria-label="Game menu">
         <p class="setting">San Andreas</p><h1>San Andreas</h1><p class="menu-location">San Andreas</p>
-        <div class="menu-actions"><button id="play" disabled>Loading the native world…</button><button id="menu-map" hidden>Map</button><button id="new-game" hidden>New Game</button><button id="brief" hidden>Brief</button><button id="controls">Controls</button><button id="saves">Сохранения</button><button id="display">Display</button><button id="audio">Audio</button><button id="lighting">Lighting</button><button id="install" hidden>Add to Home screen</button></div>
+        <div class="menu-actions"><button id="play" disabled>Loading the native world…</button><button id="menu-map" hidden>Map</button><button id="new-game" hidden>New Game</button><button id="brief" hidden>Brief</button><button id="controls">Controls</button><button id="saves">Сохранения</button><button id="language">Language: English</button><button id="display">Display</button><button id="audio">Audio</button><button id="lighting">Lighting</button><button id="install" hidden>Add to Home screen</button></div>
         <div class="brief-panel" hidden aria-label="Brief"><ol></ol></div>
         <div class="save-slots-panel" hidden aria-label="Сохранения"><h2>Сохранения</h2><p>Три независимых слота на этом устройстве.</p><div id="save-slots-list"></div><p id="save-slots-status" role="status"></p></div>
         <div class="controls-panel" hidden><p><b>On foot</b> W A S D · Move &nbsp; Shift · Sprint &nbsp; Space · Jump &nbsp; C · Crouch / Stand &nbsp; R · Reload &nbsp; Ctrl · Fire / Use &nbsp; Right mouse · Aim &nbsp; Left mouse while aiming · Fire &nbsp; Wheel · Switch weapon &nbsp; &#96; · Arsenal</p><p><b>Vehicles</b> F · Enter / Exit nearest car &nbsp; W/S · Accelerate / Brake / Reverse &nbsp; A/D · Steer &nbsp; Space · Handbrake</p><p><b>Boats</b> F · Board / Leave nearest runabout (leaving needs shallow water) &nbsp; W/S · Throttle / Reverse &nbsp; A/D · Steer &nbsp; Space · Brake &nbsp; Ctrl · Drive-by</p><p><b>Jetpack</b> W/S · Tilt forward / back &nbsp; A/D · Strafe &nbsp; Space · Ascend &nbsp; Shift · Descend &nbsp; F · Drop while standing still</p><p><b>Aircraft</b> W/S · Throttle &nbsp; ↓/↑ · Nose up/down &nbsp; A/D · Bank &nbsp; Q/E · Rudder &nbsp; G · Retractable gear &nbsp; T · Hydra hover/forward mode &nbsp; Ctrl · Mounted guns &nbsp; B · Rockets &nbsp; Space · Helicopter hover &nbsp; Space · Ground brake &nbsp; F · Exit after landing and stopping. Choose an aircraft from the full map to fly from Verdant Meadows.</p><p><b>Map</b> M · Full map &nbsp; Click map · Waypoint &nbsp; Wheel / PgUp / PgDn · Zoom &nbsp; Arrows · Pan &nbsp; Home · Find CJ</p><p><b>Camera</b> V / Home · Camera distance &nbsp; Drag mouse · Look &nbsp; Middle mouse / Numpad 1 · Look behind &nbsp; L · Lock pointer &nbsp; Escape · Pause</p><p class="mouse-settings"><label>Mouse sensitivity <input type="range" id="mouse-sens" aria-label="Mouse sensitivity"></label> &nbsp; <label><input type="checkbox" id="mouse-invert"> Invert mouse vertically</label></p></div>
@@ -170,6 +171,10 @@ export class Hud {
     this.button('display').onclick = () => toggle('display');
     this.button('controls').onclick = () => toggle('controls');
     this.button('saves').onclick = () => toggle('saves');
+    const languageButton=this.button('language');
+    const updateLanguage=(next:'en'|'ru')=>{applyHudLanguage(this.element,next);languageButton.textContent=next==='ru'?'Язык: Русский':'Language: English';};
+    languageButton.onclick=()=>updateLanguage(getGameLanguage()==='en'?'ru':'en');
+    updateLanguage(getPreferredGameLanguage());
   }
   /** Three local save slots: save the current state into any slot, or restart the game from a chosen slot. */
   bindSaveSlots(storage:{activeSlot:number;listSlots:()=>{slot:number;exists:boolean;updatedAt?:number}[]},save:(slot:number)=>boolean,load:(slot:number)=>void){
