@@ -61,6 +61,14 @@ const GXT_RU: Readonly<Record<string, string>> = {
   USJ_ALL: 'Все уникальные прыжки выполнены!',
 };
 
+/** GXT catalog keys may be symbolic names or numeric hashes. Normalize hex/decimal hashes to unsigned decimal. */
+function normalizeTranslationKey(key: string): string {
+  const trimmed = key.trim();
+  if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);
+  if (/^\\d{1,10}$/.test(trimmed)) return String(Number(trimmed) >>> 0);
+  return trimmed.toUpperCase();
+}
+
 function loadUserTranslations() {
   try {
     const raw = localStorage.getItem(TRANSLATIONS_KEY);
@@ -69,7 +77,7 @@ function loadUserTranslations() {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const entries = Object.entries(parsed as Record<string, unknown>)
         .filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-      userTranslations = Object.fromEntries(entries.map(([key, value]) => [key.toUpperCase(), value]));
+      userTranslations = Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value]));
     }
   } catch { userTranslations = {}; }
 }
@@ -91,11 +99,13 @@ export function setGameLanguage(next: GameLanguage, persist = true): GameLanguag
 }
 
 /** Record the real strings the game requests, so mission dialogue can be translated without guessing GXT keys. */
-export function translateGxt(key: string, value: string): string {
+export function translateGxt(key: string, value: string, hash?: number): string {
   const normalized = key.toUpperCase();
-  if (value && value !== key && !collected.has(normalized)) collected.set(normalized, value);
+  const hashKey = hash === undefined ? undefined : String(hash >>> 0);
+  const catalogKey = hashKey ?? normalized;
+  if (value && value !== key && !collected.has(catalogKey)) collected.set(catalogKey, value);
   if (language !== 'ru') return value;
-  return userTranslations[normalized] ?? GXT_RU[normalized] ?? value;
+  return (hashKey ? userTranslations[hashKey] : undefined) ?? userTranslations[normalized] ?? GXT_RU[normalized] ?? value;
 }
 
 export function collectedTranslationCatalog(): string {
@@ -111,10 +121,12 @@ export function importRussianTranslations(json: string): number {
     ? record.translations as Record<string, unknown>
     : record;
   const entries = Object.entries(source).filter((entry): entry is [string, string] =>
-    typeof entry[1] === 'string' && /^[A-Z0-9_]+$/i.test(entry[0]) && entry[1].length <= 4000);
+    typeof entry[1] === 'string' &&
+    /^(?:[A-Z0-9_]+|0x[0-9a-f]{1,8}|\\d{1,10})$/i.test(entry[0]) &&
+    entry[1].length <= 4000);
   if (!entries.length) throw new Error('В файле не найдено переводов с ключами GXT.');
   if (entries.length > 20000) throw new Error('Слишком много строк перевода.');
-  userTranslations = Object.fromEntries(entries.map(([key, value]) => [key.toUpperCase(), value]));
+  userTranslations = Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value]));
   try { localStorage.setItem(TRANSLATIONS_KEY, JSON.stringify(userTranslations)); } catch { /* Imported translations remain active for this session. */ }
   return entries.length;
 }
