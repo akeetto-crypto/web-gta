@@ -65,7 +65,7 @@ const GXT_RU: Readonly<Record<string, string>> = {
 function normalizeTranslationKey(key: string): string {
   const trimmed = key.trim();
   if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);
-  if (/^\\d{1,10}$/.test(trimmed)) return String(Number(trimmed) >>> 0);
+  if (/^\d{1,10}$/.test(trimmed)) return String(Number(trimmed) >>> 0);
   return trimmed.toUpperCase();
 }
 
@@ -123,7 +123,7 @@ export function importRussianTranslations(json: string): number {
     : record;
   const entries = Object.entries(source).filter((entry): entry is [string, string] =>
     typeof entry[1] === 'string' &&
-    /^(?:[A-Z0-9_]+|0x[0-9a-f]{1,8}|\\d{1,10})$/i.test(entry[0]) &&
+    /^(?:[A-Z0-9_]+|0x[0-9a-f]{1,8}|\d{1,10})$/i.test(entry[0]) &&
     entry[1].length <= 4000);
   if (!entries.length) throw new Error('В файле не найдено переводов с ключами GXT.');
   if (entries.length > 20000) throw new Error('Слишком много строк перевода.');
