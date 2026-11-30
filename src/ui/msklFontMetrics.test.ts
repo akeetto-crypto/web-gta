@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseMsklFontMetrics } from './msklFontMetrics';
+import { scriptFontGlyph, setNativeScriptFontMetrics } from './nativeScriptTextWidth';
 
 function fontBlock(id: number, unproportional: number) {
   const widths = Array.from({ length: 208 }, (_, i) => i % 31);
@@ -22,5 +23,17 @@ describe('MSKL font metrics', () => {
   it('rejects a fonts.dat that does not contain two complete fonts', () => {
     expect(() => parseMsklFontMetrics(new TextEncoder().encode(fontBlock(0, 27))))
       .toThrow('exactly two fonts');
+  });
+
+  it('uses the MSKL atlas slots and metrics for Cyrillic script glyphs', () => {
+    const metrics = parseMsklFontMetrics(new TextEncoder().encode(fontBlock(0, 27) + fontBlock(1, 20)));
+    setNativeScriptFontMetrics(metrics);
+    try {
+      expect(scriptFontGlyph('Б', 0)).toMatchObject({ index: 96, width: metrics[0].widths[96] });
+      expect(scriptFontGlyph('м', 2)).toMatchObject({ index: 143, width: metrics[0].widths[143] });
+      expect(scriptFontGlyph('Ё', 1)).toMatchObject({ index: 32, width: metrics[1].widths[32] });
+    } finally {
+      setNativeScriptFontMetrics();
+    }
   });
 });
