@@ -26,6 +26,15 @@ describe('GXT hash-keyed translations', () => {
     expect(translateGxt('ANY_KEY', 'Source', 0x12345678)).toBe('Перевод');
   });
 
+  it('imports MSKL converter catalogs with uppercase hexadecimal hashes in entries', () => {
+    importRussianTranslations(JSON.stringify({
+      format: 'mskl-main-hash-catalog-v1',
+      entries: { '004133C3': 'Белая футболка ProLaps' },
+    }));
+    setGameLanguage('ru', false);
+    expect(translateGxt('ITEM_NAME', 'Original item', 0x004133c3)).toBe('Белая футболка ProLaps');
+  });
+
   it('exports collected strings under numeric GXT hashes', () => {
     translateGxt('MISSION_LINE', 'Source phrase', 0x10203040);
     const catalog = JSON.parse(collectedTranslationCatalog()) as {
