@@ -17,7 +17,7 @@ export interface MsklFontFiles{txd:Uint8Array;fontsDat:Uint8Array}
 export async function loadMsklFontFiles():Promise<MsklFontFiles|undefined>{
  const db=await openDb();
  try{
-  return await new Promise((resolve,reject)=>{
+  return await new Promise<MsklFontFiles|undefined>((resolve,reject)=>{
    const tx=db.transaction(STORE,'readonly'),store=tx.objectStore(STORE);
    const txd=store.get(TXD_KEY),dat=store.get(DAT_KEY);
    tx.onerror=()=>reject(tx.error??new Error('Не удалось прочитать локальные шрифты.'));
