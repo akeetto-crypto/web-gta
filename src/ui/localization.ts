@@ -64,7 +64,7 @@ const GXT_RU: Readonly<Record<string, string>> = {
 /** GXT catalog keys may be symbolic names or numeric hashes. Normalize hex/decimal hashes to unsigned decimal. */
 function normalizeTranslationKey(key: string): string {
   const trimmed = key.trim();
-  if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);
+  if (/^0x[0-9a-f]{1,8}$/i.test(trimmed)) return String(parseInt(trimmed.slice(2), 16) >>> 0);\n  if (/^[0-9a-f]{8}$/i.test(trimmed)) return String(parseInt(trimmed, 16) >>> 0);
   if (/^\d{1,10}$/.test(trimmed)) return String(Number(trimmed) >>> 0);
   return trimmed.toUpperCase();
 }
@@ -117,7 +117,7 @@ export function importRussianTranslations(json: string): number {
   const parsed = JSON.parse(json) as unknown;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Файл должен содержать JSON-объект.');
   const record = parsed as Record<string, unknown>;
-  const candidate = record.translations ?? record.sourceStrings;
+  const candidate = record.translations ?? record.sourceStrings ?? record.entries;
   const source = candidate && typeof candidate === 'object' && !Array.isArray(candidate)
     ? candidate as Record<string, unknown>
     : record;
