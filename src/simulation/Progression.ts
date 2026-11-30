@@ -138,6 +138,15 @@ export class Progression {
   // Another tab that has saved since this one loaded (a higher revision) is not overwritten with this tab's older state.
   if(storedRevision(this.storage.getItem(KEY))>this.revision){this.conflict=true;return false;}
   this.storage.setItem(KEY,text);this.revision++;this.lastWritten=JSON.stringify({...JSON.parse(text),revision:this.revision+1});return true;}catch{return false;}}
+ /** Save the current game into another slot without changing which slot this session is playing from. */
+ saveToSlot(slot:number){
+  const target=this.storage as (Pick<Storage,'getItem'|'setItem'> & {writeToSlot?<T>(slot:number,write:()=>T):T})|undefined;
+  if(!target?.writeToSlot)return false;
+  const revision=this.revision,lastWritten=this.lastWritten,conflict=this.conflict;
+  try{return target.writeToSlot(slot,()=>{this.revision=storedRevision(this.storage!.getItem(KEY));this.lastWritten=undefined;this.conflict=false;return this.save();});}
+  catch{return false;}
+  finally{this.revision=revision;this.lastWritten=lastWritten;this.conflict=conflict;}
+ }
  /** The front end's New Game: the progress is gone, and nothing more is saved until the page loads the new game. */
  /** Whether the old save is gone; when it could not be cleared the caller starts the new game without reading it. */
  startNewGame(){let cleared=!this.storage;try{this.storage?.setItem(KEY,'');cleared=this.storage?.getItem(KEY)==='';}catch{cleared=false;}this.storage=undefined;return cleared;}
