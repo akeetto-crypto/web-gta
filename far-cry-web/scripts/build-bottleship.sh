@@ -35,7 +35,7 @@ node --input-type=module -e '
   const htmlPath = "index.html";
   let html = fs.readFileSync(htmlPath, "utf8");
   html = html.replace("<title>BottleShip</title>", "<title>Far Cry — Web Edition</title>");
-  html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
+  html = html.replace("content=\\"BottleShip\\" />", "content=\\"Far Cry\\" />");
   const htmlLines = html.split("\n");
   const keptLines = [];
   let skippingFontStylesheet = false;
