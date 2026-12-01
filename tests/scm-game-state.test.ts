@@ -157,3 +157,23 @@ test('REGISTER_FASTEST_TIME and REGISTER_BEST_POSITION keep the lowest, a stat a
  ask('REGISTER_FASTEST_TIME',212,80);expect(game.stats.get(212)).toBe(80);
  ask('REGISTER_BEST_POSITION',49,3);ask('REGISTER_BEST_POSITION',49,5);expect(game.stats.get(49)).toBe(3);
 });
+
+test('SCM game-state snapshots round-trip typed stats, maps, sets, clocks and keep host bindings attached',()=>{
+ const source=new ScmGameState();
+ source.stats.set(24,612.5);source.stats.set(165,840);
+ source.clock.setGameClock(21,37,5,12000);source.clock.store();
+ source.resprayForbidden.add(411);source.suppressedCarModels.add(520);
+ source.fadeColour={red:17,green:29,blue:41};source.fadeTargetIsSplashScreen=true;
+ source.route.push({x:1,y:2,z:3},{x:-4,y:5,z:-6});
+ const snapshot=JSON.parse(JSON.stringify(source.createSnapshot()));
+ const restored=new ScmGameState();let externalSkill=73;
+ restored.stats.bind(160,{get:()=>externalSkill,set:value=>{externalSkill=value;}});
+ restored.restoreSnapshot(snapshot);
+ expect(restored.stats.get(24)).toBe(612.5);expect(restored.stats.get(165)).toBe(840);
+ expect(restored.clock.hours).toBe(21);expect(restored.clock.minutes).toBe(37);
+ expect(restored.resprayForbidden.has(411)).toBe(true);expect(restored.suppressedCarModels.has(520)).toBe(true);
+ expect(restored.fadeColour).toEqual({red:17,green:29,blue:41});expect(restored.fadeTargetIsSplashScreen).toBe(true);
+ expect(restored.route).toEqual([{x:1,y:2,z:3},{x:-4,y:5,z:-6}]);
+ restored.stats.set(160,123);expect(externalSkill).toBe(123);
+ expect(restored.createSnapshot()).toEqual(snapshot);
+});
