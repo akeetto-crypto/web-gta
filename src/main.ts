@@ -7785,6 +7785,7 @@ async function boot() {
               // in an interior fell through the street's empty sky beneath it.
               savedTransferInstalling=true;
               void (async()=>{
+               try{
                 const installed=await replaceWalkTerrain({...data,followId:undefined,preservePosition:false,preferredSpawn:{x:target.x,z:-target.y},...(running||target.script?{keepPlayer:true}:{})}).catch(()=>false).finally(()=>{savedTransferInstalling=false;});
                 if(!installed||!alive){if(!target.quiet)hud.message('Your save point could not be loaded.');return;}
                 if(!target.script){
@@ -7804,6 +7805,7 @@ async function boot() {
                   const door=entryExits.stack.at(-1);if(door){spawnPointSky(door);entryExits.enteredBy=door.link??door;}}}
                 else follower=new SceneRegionFollower({x:target.x,y:target.y,radius:180,lodRadius:1000,includeCollisionBounds:true});
                 if(!target.quiet)hud.message('Loaded your last save point.');
+               }finally{finishSavedTransfer?.();finishSavedTransfer=undefined;savedTransferReady=undefined;}
               })();return;
             }
             if(data.type==='terrain'&&data.followId===-2&&interiorTransfer){void finishInteriorTransfer(data);return;}
@@ -7827,7 +7829,7 @@ async function boot() {
             if(data.type==='error'){
               if(interiorTransfer&&data.followId===-2){failInteriorTransfer(data.message);return;}
               // A save point's or a restart's window that failed lets the frozen step go; outdoors the follower asks again.
-              if(savedTransfer&&data.followId===-1){const target=savedTransfer;savedTransfer=undefined;if(!target.quiet)hud.message('Your save point could not be loaded.');
+              if(savedTransfer&&data.followId===-1){const target=savedTransfer;savedTransfer=undefined;finishSavedTransfer?.();finishSavedTransfer=undefined;savedTransferReady=undefined;if(!target.quiet)hud.message('Your save point could not be loaded.');
                 if(!target.area&&target.quiet){follower=new SceneRegionFollower({x:target.x,y:target.y,radius:180,lodRadius:1000,includeCollisionBounds:true});scriptTeleported=true;}
                 // A script's interior that would not load leaves the outside window it was asked from following again.
                 else if(target.script&&importedScene?.area===0)follower=new SceneRegionFollower({x:sim.player.position.x,y:-sim.player.position.z,radius:180,lodRadius:1000,includeCollisionBounds:true});
