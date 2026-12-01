@@ -1753,6 +1753,22 @@ export class WorldCar {
   requireAsset(snapshot.doors.every(d=>[d.angle,d.prevAngle,d.angVel].every(Number.isFinite)&&typeof d.hitOpenStop==='boolean'),
    'Invalid vehicle door state.');
   requireAsset(snapshot.upgrades.every(([slot,model])=>Number.isInteger(slot)&&Number.isInteger(model)),'Invalid vehicle upgrades.');
+  const rotationLength=Math.hypot(snapshot.body.rotation.x,snapshot.body.rotation.y,snapshot.body.rotation.z,snapshot.body.rotation.w);
+  requireAsset(rotationLength>1e-8,'Invalid vehicle rotation quaternion.');
+  if(snapshot.proofs)requireAsset(Object.values(snapshot.proofs).every(v=>typeof v==='boolean'),'Invalid vehicle damage proofs.');
+  if(snapshot.colors)requireAsset(snapshot.colors.length===4&&snapshot.colors.every(row=>row.length===3&&row.every(Number.isFinite)),'Invalid vehicle paint colors.');
+  if(snapshot.colourIndices)requireAsset(snapshot.colourIndices.length===4&&snapshot.colourIndices.every(Number.isInteger),'Invalid vehicle paint indices.');
+  if(snapshot.colourVariation!==undefined)requireAsset(Number.isFinite(snapshot.colourVariation),'Invalid vehicle paint variation.');
+  if(snapshot.autopilot){
+   requireAsset([snapshot.autopilot.throttle,snapshot.autopilot.brake,snapshot.autopilot.steering].every(Number.isFinite)&&typeof snapshot.autopilot.handbrake==='boolean',
+    'Invalid vehicle autopilot controls.');
+   if(snapshot.autopilot.native)requireAsset([snapshot.autopilot.native.steerAngle,snapshot.autopilot.native.gas,snapshot.autopilot.native.brake].every(Number.isFinite)&&
+    typeof snapshot.autopilot.native.handbrake==='boolean','Invalid native vehicle autopilot controls.');
+  }
+  if(snapshot.autopilotFields)requireAsset(Object.values(snapshot.autopilotFields).every(v=>v===undefined||Number.isFinite(v)),'Invalid vehicle autopilot fields.');
+  if(snapshot.recordingControls)requireAsset([snapshot.recordingControls.steerAngle,snapshot.recordingControls.gas,snapshot.recordingControls.brake].every(Number.isFinite)&&
+   typeof snapshot.recordingControls.handbrake==='boolean','Invalid vehicle recording controls.');
+
   const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
    snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
    snapshot.freebies,snapshot.tyresDontBurst,snapshot.onlyDamagedByPlayer,snapshot.takeLessDamage,snapshot.petrolTankIsWeakPoint,
@@ -1787,7 +1803,7 @@ export class WorldCar {
   this.alpha=snapshot.flags.alpha;this.autopilot=snapshot.autopilot?{...snapshot.autopilot}:undefined;
   this.autopilotFields=snapshot.autopilotFields?{...snapshot.autopilotFields}:undefined;this.recordingSlot=snapshot.recordingSlot;
   this.recordingControls=snapshot.recordingControls?{...snapshot.recordingControls}:undefined;
-  if(snapshot.colors){requireAsset(snapshot.colors.length===4&&snapshot.colors.every(row=>row.length===3&&row.every(Number.isFinite)),'Invalid vehicle paint colors.');this.assets.colors=snapshot.colors as unknown as typeof this.assets.colors;this.car.setColors(this.assets.colors);}
+  if(snapshot.colors){this.assets.colors=snapshot.colors as unknown as typeof this.assets.colors;this.car.setColors(this.assets.colors);}
   if(snapshot.colourIndices)this.assets.colourIndices=[...snapshot.colourIndices];if(snapshot.colourVariation!==undefined)this.assets.colourVariation=snapshot.colourVariation;
   requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
    [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
