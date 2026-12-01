@@ -86,7 +86,7 @@ type V3={x:number;y:number;z:number};
 export interface WorldCarSnapshot {
  version:1;modelId:number;
  body:{translation:V3;rotation:{x:number;y:number;z:number;w:number};linearVelocity:V3;angularVelocity:V3;enabled:boolean};
- health:number;burnTimer:number;wrecked:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
+ health:number;burnTimer:number;wrecked:boolean;occupied:boolean;driverInput:boolean;scriptDriven:boolean;exitHandbrake:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
  doors:{angle:number;prevAngle:number;angVel:number;hitOpenStop:boolean}[];
  upgrades:[number,number][];upgradedStereo:boolean;wheelScale:number;paintjob:number;engineBroken:boolean;
  bombOnBoard:number;bombTimerMs:number;bombInstalledByPlayer:boolean;bombDetonatedByPlayer:boolean;pendingExplosion:boolean;explosionByPlayer:boolean;cutsceneExplosion?:{shake:boolean;bits:boolean;explosion:boolean;sound:boolean};
@@ -1712,7 +1712,7 @@ export class WorldCar {
   const body=this.car.body,t=body.translation(),q=body.rotation(),v=body.linvel(),w=body.angvel();
   return {version:1,modelId:this.modelId,body:{translation:{x:t.x,y:t.y,z:t.z},rotation:{x:q.x,y:q.y,z:q.z,w:q.w},
    linearVelocity:{x:v.x,y:v.y,z:v.z},angularVelocity:{x:w.x,y:w.y,z:w.z},enabled:body.isEnabled()},
-   health:this.health,burnTimer:this.burnTimer,wrecked:this.wrecked,
+   health:this.health,burnTimer:this.burnTimer,wrecked:this.wrecked,occupied:this.occupied,driverInput:this.driverInput,scriptDriven:this.scriptDriven,exitHandbrake:this.exitHandbrake,
    damageState:{panels:[...this.damageState.panels],doors:[...this.damageState.doors],lights:[...this.damageState.lights],wheels:[...this.damageState.wheels]},
    doors:this.doors.map(d=>({angle:d.angle,prevAngle:d.prevAngle,angVel:d.angVel,hitOpenStop:d.hitOpenStop})),
    upgrades:[...this.upgrades],upgradedStereo:this.upgradedStereo,wheelScale:this.wheelScale,paintjob:this.paintjob,engineBroken:this.engineBroken,
@@ -1771,7 +1771,7 @@ export class WorldCar {
   requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
    [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
 
-  const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
+  const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.occupied,snapshot.driverInput,snapshot.scriptDriven,snapshot.exitHandbrake,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
    snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
    snapshot.freebies,snapshot.tyresDontBurst,snapshot.onlyDamagedByPlayer,snapshot.takeLessDamage,snapshot.petrolTankIsWeakPoint,
    snapshot.taxiLight,snapshot.canBeDamaged,snapshot.canBeVisiblyDamaged,snapshot.heavy,snapshot.healthFlags.engineRunning,
@@ -1781,6 +1781,7 @@ export class WorldCar {
    snapshot.flags.lightsFlag,snapshot.flags.trafficOrigin];
   requireAsset(bools.every(v=>typeof v==='boolean'),'Invalid vehicle flags.');
   this.health=snapshot.health;this.burnTimer=snapshot.burnTimer;this.wrecked=snapshot.wrecked;
+  this.occupied=snapshot.occupied;this.driverInput=snapshot.driverInput;this.scriptDriven=snapshot.scriptDriven;this.exitHandbrake=snapshot.exitHandbrake;
   this.damageState.panels.splice(0,this.damageState.panels.length,...snapshot.damageState.panels);
   this.damageState.doors.splice(0,this.damageState.doors.length,...snapshot.damageState.doors);
   this.damageState.lights.splice(0,this.damageState.lights.length,...snapshot.damageState.lights);
@@ -1816,6 +1817,7 @@ export class WorldCar {
   const body=this.car.body;body.setTranslation(snapshot.body.translation,true);body.setRotation(snapshot.body.rotation,true);
   body.setLinvel(snapshot.body.linearVelocity,true);body.setAngvel(snapshot.body.angularVelocity,true);body.setEnabled(snapshot.body.enabled);
   this.car.root.visible=this.scriptVisible;
+  this.sim.playerCollider.setEnabled(!this.occupied);this.sim.cameraExcludedBody=this.occupied?this.car.body:undefined;
  }
 
  private readonly disposers:(()=>void)[]=[];
