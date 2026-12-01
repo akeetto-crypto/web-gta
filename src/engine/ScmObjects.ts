@@ -461,7 +461,6 @@ export class ScmObjects {
    else{anim.time=length;anim.running=false;if(anim.fadeOutWhenDone)anim.fading=FADE_OUT_SECONDS;}
   }
  }
- /** SET_OBJECT_PROOFS: the five physicalFlags the reversed SET_CAR_PROOFS and SET_CHAR_PROOFS set. */
  /** Capture script-owned object records. Three/Rapier views are excluded and rebuilt by the world host. */
  createSnapshot():ScmObjectsSnapshot{
   const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
@@ -491,6 +490,7 @@ export class ScmObjects {
   }
   this.nextHandle=snapshot.nextHandle;this.broken.length=0;
  }
+ /** SET_OBJECT_PROOFS: the five physicalFlags the reversed SET_CAR_PROOFS and SET_CHAR_PROOFS set. */
  setProofs(handle:number,proofs:{bullet:boolean;fire:boolean;explosion:boolean;collision:boolean;melee:boolean}){
   this.at(handle).proofs={...proofs};
  }
