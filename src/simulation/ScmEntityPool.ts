@@ -10,7 +10,7 @@ import {requireAsset} from '../assets/binary';
  * entity it could not make. */
 interface PooledEntity<Entity>{
  handle:number;entity?:Entity;
- settled:boolean;failed:boolean;deleted:boolean;noLongerNeeded:boolean;
+ settled:boolean;failed:boolean;deleted:boolean;noLongerNeeded:boolean;adopted:boolean;
  /** The making now under way, which settles when it does. */
  making?:Promise<void>;
  pending:((entity:Entity)=>void)[];
@@ -22,7 +22,7 @@ export interface ScmEntityPoolHost<Entity>{
 }
 /** Serializable handle table. Browser entities and in-flight work are deliberately not serialized. */
 export interface ScmEntityPoolSnapshot {
- version:1;next:number;records:{handle:number;failed:boolean;noLongerNeeded:boolean}[];
+ version:1;next:number;records:{handle:number;failed:boolean;noLongerNeeded:boolean;adopted:boolean}[];
 }
 export class ScmEntityPool<Entity>{
  private readonly records=new Map<number,PooledEntity<Entity>>();
@@ -35,7 +35,8 @@ export class ScmEntityPool<Entity>{
  createSnapshot():ScmEntityPoolSnapshot{
   const records=[...this.records.values()];
   requireAsset(records.every(r=>r.settled&&r.pending.length===0),'Cannot snapshot script entities while they are being created.');
-  return {version:1,next:this.next,records:records.map(r=>({handle:r.handle,failed:r.failed,noLongerNeeded:r.noLongerNeeded}))};
+  requireAsset(records.every(r=>!r.adopted),'Cannot snapshot adopted world entities until the world entity registry has stable restore identifiers.');
+  return {version:1,next:this.next,records:records.map(r=>({handle:r.handle,failed:r.failed,noLongerNeeded:r.noLongerNeeded,adopted:r.adopted}))};
  }
  /** Rebuild handles in their original order; the caller supplies the model-specific asynchronous spawn. */
  async restoreSnapshot(snapshot:ScmEntityPoolSnapshot,spawn:(handle:number)=>Promise<Entity|undefined>){
@@ -44,14 +45,14 @@ export class ScmEntityPool<Entity>{
   const seen=new Set<number>();
   for(const r of snapshot.records){
    requireAsset(Number.isInteger(r.handle)&&r.handle>0&&!seen.has(r.handle),'Invalid or duplicate script entity handle.');
-   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean','Invalid script entity flags.');
+   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean'&&r.adopted===false,'Invalid script entity flags.');
    seen.add(r.handle);
   }
   requireAsset(snapshot.next>Math.max(0,...seen),'Script entity handle cursor precedes a live handle.');
   this.next=snapshot.next;
   const jobs:Promise<void>[]=[];
   for(const saved of snapshot.records){
-   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,pending:[]};
+   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,adopted:false,pending:[]};
    this.records.set(saved.handle,record);
    if(saved.failed){record.settled=true;record.failed=true;}
    else this.settleInto(record,()=>spawn(saved.handle));
@@ -64,7 +65,7 @@ export class ScmEntityPool<Entity>{
  /** A handle now, and the entity when the browser has it. */
  create(spawn:()=>Promise<Entity|undefined>){
   const handle=this.next++;
-  const record:PooledEntity<Entity>={handle,settled:false,failed:false,deleted:false,noLongerNeeded:false,pending:[]};
+  const record:PooledEntity<Entity>={handle,settled:false,failed:false,deleted:false,noLongerNeeded:false,adopted:false,pending:[]};
   this.records.set(handle,record);
   this.settleInto(record,spawn);
   return handle;
@@ -73,7 +74,7 @@ export class ScmEntityPool<Entity>{
   * for a reference to it (GetRef of a carriage the train made). */
  adopt(entity:Entity){
   const handle=this.next++;
-  this.records.set(handle,{handle,entity,settled:true,failed:false,deleted:false,noLongerNeeded:false,pending:[]});
+  this.records.set(handle,{handle,entity,settled:true,failed:false,deleted:false,noLongerNeeded:false,adopted:true,pending:[]});
   return handle;
  }
  /** Swap what a handle names for something else the browser makes, which is what a ped changing from walking
