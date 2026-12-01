@@ -237,7 +237,7 @@ export class Hud {
     });
   }
   /** Three local save slots: save the current state into any slot, or restart the game from a chosen slot. */
-  bindSaveSlots(storage:{activeSlot:number;listSlots:()=>{slot:number;exists:boolean;updatedAt?:number}[]},save:(slot:number)=>boolean,load:(slot:number)=>void){
+  bindSaveSlots(storage:{activeSlot:number;listSlots:()=>{slot:number;exists:boolean;updatedAt?:number}[]},save:(slot:number)=>boolean|Promise<boolean>,load:(slot:number)=>void){
     const list=this.element.querySelector<HTMLElement>('#save-slots-list')!,status=this.element.querySelector<HTMLElement>('#save-slots-status')!;
     const refresh=()=>{
       list.replaceChildren();
@@ -247,7 +247,7 @@ export class Hud {
         const detail=document.createElement('small');detail.textContent=slot.exists?(slot.updatedAt? `Сохранено: ${new Date(slot.updatedAt).toLocaleString()}`:'Сохранение найдено'):'Пустой слот';
         const actions=document.createElement('div');actions.className='save-slot-actions';
         const saveButton=document.createElement('button');saveButton.type='button';saveButton.textContent=slot.exists?'Перезаписать':'Сохранить сюда';
-        saveButton.onclick=()=>{if(slot.exists&&!window.confirm(`Перезаписать слот ${slot.slot}?`))return;const ok=save(slot.slot);status.textContent=ok?`Игра сохранена в слот ${slot.slot}.`:'Не удалось сохранить. Проверьте свободное место в хранилище браузера.';refresh();};
+        saveButton.onclick=()=>{if(slot.exists&&!window.confirm(`Перезаписать слот ${slot.slot}?`))return;saveButton.disabled=true;void Promise.resolve().then(()=>save(slot.slot)).then(ok=>{status.textContent=ok?`Игра сохранена в слот ${slot.slot}.`:'Не удалось сохранить полный снимок. Проверьте доступность хранилища и состояние игры.';refresh();}).catch(error=>{console.error('Full game save failed',error);status.textContent='Не удалось сохранить игру. Слот не изменён.';refresh();});};
         const loadButton=document.createElement('button');loadButton.type='button';loadButton.textContent='Загрузить';loadButton.disabled=!slot.exists;
         loadButton.onclick=()=>{if(window.confirm(`Загрузить слот ${slot.slot}? Текущий прогресс останется в своём слоте только после сохранения.`))load(slot.slot);};
         actions.append(saveButton,loadButton);row.append(heading,detail,actions);list.append(row);
