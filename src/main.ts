@@ -1047,6 +1047,7 @@ async function boot() {
   /** A window the step waits for: a save point's, a restart's from indoors, or (`script`) the scene a script's teleport or
    * SET_AREA_VISIBLE took the player into, where he stays as the script put him. */
   let savedTransfer:{x:number;y:number;z:number;heading:number;quiet?:boolean;area?:number;enexStack?:number[];script?:boolean}|undefined,savedTransferInstalling=false,scriptAreaHold=false;
+  let savedTransferReady:Promise<void>|undefined,finishSavedTransfer:(()=>void)|undefined;
   /** Saved driving/body stats restore after MAIN/INITIAL defaults, at the same INTRO boundary as saved-world return. */
   let startupStatsBound=false;
   /** Whether a loaded game has had the new game's INTRO ended for it. */
@@ -1239,6 +1240,12 @@ async function boot() {
   const fullSaveStore=new FullSaveStore();
   let pendingExecutionSnapshot:import('./simulation/ScmMission').ScmMissionExecutionSnapshot|undefined;
   let restoringExecution=false,restoredExecutionSnapshot=false,fullSaveElapsed=0;
+  const createFullSaveSnapshot=()=>{
+   if(!mission)throw new Error('SCM mission is not ready to save.');
+   const snapshot=mission.createExecutionSnapshot(),area=render.lighting.area;
+   snapshot.worldContext={area,enexStack:area>0&&entryExits?entryExits.stack.map(e=>entryExits!.pool.indexOf(e)).filter(i=>i>=0):[]};
+   return snapshot;
+  };
   try{pendingExecutionSnapshot=await fullSaveStore.load(progressStorage?.activeSlot??1);}
   catch(error){console.warn('Could not read the full game save',error);}
 
@@ -1251,7 +1258,7 @@ async function boot() {
   if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
   if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
    if(!progression.saveToSlot(slot)||!mission)return false;
-   const snapshot=mission.createExecutionSnapshot();
+   const snapshot=createFullSaveSnapshot();
    await fullSaveStore.save(slot,snapshot);
    return true;
   },slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
@@ -1280,7 +1287,7 @@ async function boot() {
   progression.onSaveFailed=reason=>hud.message(reason==='conflict'?'Progress was saved from another tab; this tab no longer saves over it. Reload to continue from it.':'Progress could not be saved: browser storage is full or blocked.',8000);
   const saveProgress=()=>{
    progression.save();
-   if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,mission.createExecutionSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
+   if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
     catch(error){console.warn('Full save on pagehide skipped',error);}}
   };window.addEventListener('pagehide',saveProgress);
    const PICKUP_TEXT:Record<string,string>={HO:'Horseshoes',OY:'Oysters',SN:'Snapshots'};
@@ -4495,7 +4502,7 @@ async function boot() {
         }
         progression.tick(step);
   fullSaveElapsed+=step;
-  if(fullSaveElapsed>=10){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,mission.createExecutionSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
+  if(fullSaveElapsed>=10){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
    catch(error){console.warn('Periodic full save skipped',error);}}}
         carEntry.drivingSkill=progression.drivingSkill;
         if(entryExits&&importedScene&&!interiorTransfer){
@@ -5999,11 +6006,13 @@ async function boot() {
               if(importedScene)staticWorld?.effects(importedScene.partNames());
               if(Array.isArray(data.tags)){tagManager=new NativeTagManager(data.tags);tagManager.load(progression.tags);}if(Array.isArray(data.setPieces))setPieces=new NativeSetPieces(data.setPieces);if(data.entryExits){const interiors=data.entryExits.archives.includes('gta_int.img');entryExits=new EntryExitManager(data.entryExits.rows,Math.random,area=>area===0||interiors);entryExits.applyScript(data.entryExits.script);}if(Array.isArray(data.savePoints))savePoints=data.savePoints;if(Array.isArray(data.radarBlips))navigation?.setScriptBlips(data.radarBlips);if(data.restartPoints)nativeRestart.load(data.restartPoints);
               // A save point outside the starting region needs its own terrain before the player can stand there.
-              const saved=progression.savedLocation;
+              const context=pendingExecutionSnapshot?.worldContext;
+              const saved=context?{x:sim.player.position.x,y:-sim.player.position.z,z:sim.player.position.y,heading:sim.player.heading,
+               timeMinutes:sim.timeMinutes,weekDay:sim.weekDay,area:context.area,enexStack:context.enexStack}:progression.savedLocation;
               // So does one inside an interior, wherever it is: the interior streams as its door would load it.
               const savedInside=!!saved?.area&&!!entryExits?.areaAvailable(saved.area);
               if(saved&&!savedTransfer&&!flightTransfer&&(savedInside||!saved.area&&Math.hypot(saved.x-sim.player.position.x,-saved.y-sim.player.position.z)>150)){
-                savedTransfer=saved;sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;fleet?.generateEvenIfClose();
+                savedTransfer=saved;if(pendingExecutionSnapshot)savedTransferReady=new Promise(resolve=>{finishSavedTransfer=resolve;});sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;fleet?.generateEvenIfClose();
                 // As a door does: the outside stops following, so none of its windows lands after the interior.
                 if(savedInside){follower?.stop();clearTimeout(followTimer);pendingFollowingData=undefined;}
                 staticWorld?.request(-1,savedInside?{x:saved.x,y:saved.y,radius:100,includeCollisionBounds:true,interior:saved.area}:{x:saved.x,y:saved.y,radius:180,lodRadius:1000,includeCollisionBounds:true});
@@ -7650,7 +7659,7 @@ async function boot() {
                // A failure here would leave the script silent, so it is reported rather than swallowed.
                if(pendingExecutionSnapshot){
                 restoringExecution=true;
-                try{await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
+                try{if(savedTransferReady)await savedTransferReady;await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
                 catch(error){console.error('SCM execution restore failed',error);hud.menuMessage('Не удалось восстановить полный снимок. Загружено обычное состояние игры.');}
                 finally{restoringExecution=false;clock.reset();}
                }
