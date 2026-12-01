@@ -20,6 +20,7 @@ export interface ScmVehiclePoolHost<Car>{
  /** Optional native state hooks for richer vehicle classes such as WorldCar. */
  snapshot?(car:Car):unknown;
  restore?(car:Car,snapshot:unknown):void;
+ resolve?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<Car|undefined>;
 }
 /** What the script said about a car, which answers for it until the browser has built one. */
 interface ScriptCar<Car>{model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean;
@@ -128,8 +129,10 @@ export class ScmVehiclePool<Car>{
   requireAsset(snapshot.pool.records.every(record=>seen.has(record.handle)),'Script car snapshot does not match its handle table.');
   for(const car of snapshot.cars)this.said.set(car.handle,{model:car.model,position:{...car.position},heading:car.heading,moved:car.moved});
   const savedStates=new Map(snapshot.cars.map(car=>[car.handle,car.state] as const));
+  const adopted=new Set(snapshot.pool.records.filter(record=>record.adopted).map(record=>record.handle));
   await this.pool.restoreSnapshot(snapshot.pool,async handle=>{
-   const saved=this.word(handle),entity=await this.host.spawn(saved.model,{...saved.position},saved.heading);
+   const saved=this.word(handle),resolved=adopted.has(handle)?await this.host.resolve?.(saved.model,{...saved.position},saved.heading):undefined;
+   const entity=resolved??await this.host.spawn(saved.model,{...saved.position},saved.heading);
    if(entity&&saved.moved)this.host.place(entity,{...saved.position},saved.heading);
    const state=savedStates.get(handle);if(entity&&state!==undefined)this.host.restore?.(entity,state);
    return entity;
