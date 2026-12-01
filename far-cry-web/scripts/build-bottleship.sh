@@ -25,12 +25,17 @@ cd "${WORK}"
 # Build the player under /player/ so the Far Cry landing page can live at the site root.
 node --input-type=module -e '
   import fs from "node:fs";
-  const path = "vite.config.ts";
-  let source = fs.readFileSync(path, "utf8");
+  const configPath = "vite.config.ts";
+  let config = fs.readFileSync(configPath, "utf8");
   const marker = "export default defineConfig({";
-  if (!source.includes(marker)) throw new Error("BottleShip Vite config marker not found");
-  source = source.replace(marker, marker + "\n  base: \"/player/\",");
-  fs.writeFileSync(path, source);
+  if (!config.includes(marker)) throw new Error("BottleShip Vite config marker not found");
+  config = config.replace(marker, marker + "\n  base: \"/player/\",");
+  fs.writeFileSync(configPath, config);
+
+  const htmlPath = "index.html";
+  let html = fs.readFileSync(htmlPath, "utf8");
+  html = html.replace(/<title>[^<]*<\\/title>/i, "<title>Far Cry — Web Edition</title>");
+  fs.writeFileSync(htmlPath, html);
 '
 
 # The upstream public demo bundles are hosted separately by BottleShip.
@@ -43,6 +48,11 @@ bun run build
 rm -rf "${ROOT}/dist"
 mkdir -p "${ROOT}/dist/player"
 cp -R dist/. "${ROOT}/dist/player/"
+# BottleShip fetches these deployment-level JSON files from the origin root.
+cp "${ROOT}/dist/player/games-catalog.json" "${ROOT}/dist/games-catalog.json"
+if [ -f "${ROOT}/dist/player/deployment.json" ]; then
+  cp "${ROOT}/dist/player/deployment.json" "${ROOT}/dist/deployment.json"
+fi
 
 cat > "${ROOT}/dist/index.html" <<'HTML'
 <!doctype html>
