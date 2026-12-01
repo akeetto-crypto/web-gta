@@ -55,7 +55,7 @@ The target device is iPhone 14 running iOS 27 Safari. Actual iPhone rendering, t
 The deployment contains the runtime, not the commercial game.
 
 Use `/player/` → **Add game** and import:
-- A supported GOG offline installer (the setup EXE plus every matching BIN part, keeping original filenames), or
+- A supported GOG offline installer (the setup EXE plus every matching BIN part, keeping original filenames). Product ID `1207658750` has an initial override for Windows XP, 1024 × 768 × 32-bit and 512 MB guest RAM; this profile still needs testing against the exact installer and target hardware, or
 - A local BottleShip `.wgb` bundle created from an installed copy.
 
 On iPhone, a single WGB file is the most practical transfer format. The WGB can be created on Windows with BottleShip's `tools/make-wgb.ts`, then transferred to the iPhone Files app.
