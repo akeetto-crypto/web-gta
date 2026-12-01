@@ -36,7 +36,7 @@ node --input-type=module -e '
   let html = fs.readFileSync(htmlPath, "utf8");
   html = html.replace("<title>BottleShip</title>", "<title>Far Cry — Web Edition</title>");
   html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
-  const htmlLines = html.split("\\n");
+  const htmlLines = html.split("\n");
   const keptLines = [];
   let skippingFontStylesheet = false;
   for (const line of htmlLines) {
@@ -50,7 +50,7 @@ node --input-type=module -e '
     }
     keptLines.push(line);
   }
-  html = keptLines.join("\\n");
+  html = keptLines.join("\n");
   fs.writeFileSync(htmlPath, html);
 
   const screenPath = "src/library/GameSelectScreen.tsx";
