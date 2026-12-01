@@ -1,98 +1,86 @@
-# Far Cry WebAssembly port plan
+# Far Cry browser runtime
 
-## Decision
+## Current decision
 
-**New priority: evaluate BottleShip first.** Its upstream compatibility matrix already lists Far Cry as playable in the browser, so it may save us from porting CryEngine ourselves. Use NearChuckle's GLES renderer as the fallback if BottleShip cannot be adapted to iPhone Safari. Keep the existing GMV/WebGL2 viewer as a separate asset-inspection tool; do not extend it into a replacement FPS engine.
+Use **BottleShip 0.8.0** as the actual browser runtime. Do not rewrite CryEngine in Three.js and do not build a second engine unless BottleShip proves incompatible with the target device.
 
-Primary target: iPhone 14 Safari, with desktop browsers as the development/debug target.
+BottleShip runs x86 Windows executables in WebAssembly and reimplements Win32, Direct3D 3–9 and DirectSound on WebGPU, WebAudio and OPFS.
 
-## What already exists upstream
-
-### BottleShip — new primary candidate
-
-BottleShip is an Apache-2.0 browser runtime that executes original x86 Windows games and reimplements Win32, Direct3D 3–9 and DirectSound using WebAssembly, WebGPU and WebAudio. Its upstream compatibility matrix explicitly lists **Far Cry — playable**; its release notes also list Far Cry among titles brought into gameplay. This is the closest match to our goal because it already runs the original Windows game rather than just parsing CryEngine assets.
-
+Upstream:
 - https://github.com/jenissimo/bottleship
-- https://github.com/jenissimo/bottleship/blob/main/docs/compatibility.md
-- https://github.com/jenissimo/bottleship/releases
+- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/compatibility.md
+- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/releases/0.8.md
 
-A third-party Far Cry page says its build uses BottleShip but labels it desktop-only. We should not assume that hosted page is the official BottleShip site or that its Far Cry build works on iPhone.
+Upstream status:
+- Full Far Cry (GOG edition): `playable`.
+- Far Cry Demo 2 (Research): Research level playable; terrain, water and distance fog verified with an AMD adapter profile and a prebuilt shader cache.
+- BottleShip 0.8 documents iOS/iPadOS 27 JIT and touch-control adaptations.
 
-### NearChuckle — fallback candidate
+"Playable" is BottleShip's compatibility label, not a claim that the entire campaign has been completed on every device.
 
-The NearChuckle Android Edition repository contains a working SDL3 + OpenGL ES 3.0 renderer port:
+## Integration in this repository
 
-- The GLES renderer is a separate `XRenderGLES` target.
-- The GLES translation layer handles the legacy CryEngine OpenGL calls and translates ARB vertex/fragment programs to GLSL ES 3.00.
-- Its upstream port plan reports Phase 0–5 complete: menus/videos, the Pier level, shader translation, framebuffer/readback, and comparison sweeps across Training, Fort, Carrier, Research, Boat, Dam and multiplayer maps.
-- The Android fork adds an ARM64 build, launcher, game-folder selection and configurable touch controls.
+The production build is implemented by `scripts/build-bottleship.sh`:
 
-This is substantially further along than the current GMV viewer. It is not yet a browser build.
+1. Install Bun if needed.
+2. Clone BottleShip `v0.8.0` including the v86 submodule.
+3. Patch the player base path to `/player/`.
+4. Brand the empty-library screen as Far Cry Web Edition.
+5. Remove the upstream catalog entries whose WGB bundles are hosted separately and are not part of this deployment.
+6. Build BottleShip and copy its output to `dist/player/`.
+7. Copy its root-relative public BIOS/WASM/font resources to the deployment root.
+8. Generate a Far Cry-focused landing page at `/`.
 
-Upstream references:
-- https://github.com/Player124413/NearChuckle-android-edition
-- https://github.com/Player124413/NearChuckle-android-edition/blob/main/GLES-PORT-PLAN.md
-- https://github.com/emscripten-core/emscripten
-- https://wiki.libsdl.org/SDL3/README-emscripten
+The production package script is `npm run build`. Vercel is configured to build the `far-cry-web` root and publish `dist`.
 
-## Browser port strategy
+A GitHub Actions workflow `.github/workflows/build-far-cry-web.yml` runs the same build and uploads the generated static site as an artifact.
 
-First test BottleShip's existing Far Cry runtime and its WebGPU requirements on iPhone 14 Safari. If mobile support is blocked by its browser/runtime assumptions, continue with the NearChuckle GLES 3.0 renderer through Emscripten, not the Android APK and not the desktop OpenGL renderer.
+## Browser requirements
 
-Expected stack:
-- Emscripten / WebAssembly
-- SDL3 Emscripten port
-- WebGL 2 (GLES 3.0-compatible subset)
-- Existing NearChuckle `XRenderGLES` renderer
-- Browser-managed local game files; no original game assets committed to this repository
+BottleShip requires:
+- WebGPU
+- SharedArrayBuffer
+- Cross-origin isolation
 
-SDL3 has an Emscripten build path and can create an OpenGL ES 3.0 context when WebGL 2 is available. Emscripten's OpenGL documentation recommends the WebGL-compatible GLES subset.
+`vercel.json` sets:
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Embedder-Policy: require-corp`
 
-## Main engineering blockers to test
+BottleShip uses root-relative URLs for files such as `/v86.wasm`, `/unpack-streaming.wasm`, `/dxt-kernel.wasm` and BIOS files. The build therefore copies the required `public/` assets to the site root even though the app itself is under `/player/`.
 
-1. **Dynamic engine modules.** CryEngine loads renderer, AI, physics, sound and other modules by shared-library name. First test Emscripten dynamic linking (`MAIN_MODULE` / `SIDE_MODULE` and `dlopen`). If module loading is too fragile, create a browser-specific static module registry and link engine modules into one WASM executable.
-2. **Platform assumptions.** Audit Linux/POSIX calls, signals, threads, filesystem paths, timers and process APIs. Replace unsupported calls behind a WEB/Emscripten platform layer rather than changing gameplay code.
-3. **Graphics.** Select `XRenderGLES`, request a WebGL 2 context, and verify that SDL_GL_GetProcAddress resolves the GLES functions in the browser. Remove native-driver and ANGLE-only setup paths.
-4. **Audio.** OpenAL Soft and the original sound system need a browser-compatible backend. First boot with audio disabled; then port audio to SDL3/WebAudio or a compatible OpenAL Soft Emscripten build.
-5. **Video playback.** Bink/FFmpeg support is not a first-boot requirement. Disable intro videos initially and restore them only after the core game loop works.
-6. **Game data.** The engine expects `FCData`, `Levels`, `Profiles` and PAK archives. Add a browser import flow that stages a user-selected legal game folder/archive into a virtual filesystem. Avoid shipping game data in the app.
-7. **Memory and iOS lifecycle.** Start with a low render resolution and bounded memory. Handle tab suspension, context loss, orientation changes and Safari reloads. Avoid pthreads in the first prototype.
+The target device is iPhone 14 running iOS 27 Safari. Actual iPhone rendering, touch controls, storage limits and suspend/resume behaviour still require a device test.
+
+## Importing Far Cry
+
+The deployment contains the runtime, not the commercial game.
+
+Use `/player/` → **Add game** and import:
+- A supported GOG offline installer (the setup EXE plus every matching BIN part, keeping original filenames), or
+- A local BottleShip `.wgb` bundle created from an installed copy.
+
+On iPhone, a single WGB file is the most practical transfer format. The WGB can be created on Windows with BottleShip's `tools/make-wgb.ts`, then transferred to the iPhone Files app.
+
+Imported files and the writable game overlay are stored locally in OPFS. Browser storage quota applies; multi-gigabyte imports need substantial free storage.
+
+## Known Far Cry rendering caveat
+
+BottleShip's source documents that Far Cry invokes its bundled x86 `fxc.exe` to compile shader permutations. The browser runtime does not run this helper process; without a suitable precompiled shader cache, the world may render without normal shading even though menus and gameplay run.
+
+The Research Demo 2 WGB is documented as including the engine shader cache and AMD adapter profile. Full-game graphics must be checked with the exact GOG build and its shader cache.
 
 ## Milestones
 
-### W0 — iPhone browser capability probe
-- Check WebGPU adapter/device creation, WebGPU canvas presentation, `SharedArrayBuffer` and `crossOriginIsolated` in iPhone Safari.
-- Test a minimal BottleShip build on iPhone 14 and desktop Chromium.
-- If BottleShip's WebGPU/pthread requirements fail on iPhone, run the SDL3 + WebGL2 Emscripten probe in `wasm-probe/` as the fallback.
+- [x] Select the existing browser runtime with full Far Cry compatibility.
+- [x] Pin BottleShip 0.8.0.
+- [x] Add production build script and Vercel configuration.
+- [x] Add Far Cry-specific landing page and import instructions.
+- [x] Add GitHub Actions build workflow.
+- [ ] Obtain a successful CI build artifact.
+- [ ] Deploy the integrated app to Vercel.
+- [ ] Verify WebGPU and SharedArrayBuffer on iPhone 14 Safari.
+- [ ] Import a full Far Cry copy and test menu, levels, input, audio, saves and reload.
+- [ ] Test shader cache and tune graphics/performance on iPhone.
 
-### W1 — Engine compile
-- Build NearChuckle's `XRenderGLES` and engine modules with `emcmake`.
-- Disable Android-only code and optional FFmpeg/Bink dependencies.
-- Resolve compile failures in a dedicated Emscripten platform layer.
+## Legal and repository hygiene
 
-### W2 — Engine boot
-- Start the engine to a blank frame or main menu.
-- Resolve dynamic module loading and filesystem initialization.
-- Log every missing native API and renderer entry point.
-
-### W3 — Original level
-- Load a user-provided game folder.
-- Reach a playable test level with terrain, objects, vegetation, water and HUD.
-- Add a browser touch overlay for movement, camera, fire, jump, crouch and interaction.
-
-### W4 — Campaign systems
-- Verify player movement/collision, weapons, AI, mission scripts, vehicles, save/load, sound and cutscenes one by one.
-- Profile on iPhone 14 and tune render resolution, texture upload and memory.
-
-## Acceptance gates
-
-Do not call this a playable browser port until all of these are true:
-- The engine boots in iPhone Safari without a native wrapper.
-- A real original level renders from locally selected game files.
-- Player movement, collision and camera work.
-- At least one weapon can fire and damage an enemy.
-- A mission can be completed and its progress saved/reloaded.
-
-## Current status
-
-Research and architecture decision complete. BottleShip is the first engine candidate because upstream marks Far Cry playable; iPhone compatibility is not yet verified. NearChuckle remains the WebGL2 fallback. No full game runtime has been integrated into this project yet.
+BottleShip is Apache-2.0. This repository does not include commercial Far Cry executables, installers, WGB bundles or original game assets. Use a copy and source files you are authorized to use; do not upload them to GitHub or Vercel.
