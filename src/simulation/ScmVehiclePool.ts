@@ -127,11 +127,11 @@ export class ScmVehiclePool<Car>{
   }
   requireAsset(snapshot.pool.records.every(record=>seen.has(record.handle)),'Script car snapshot does not match its handle table.');
   for(const car of snapshot.cars)this.said.set(car.handle,{model:car.model,position:{...car.position},heading:car.heading,moved:car.moved});
+  const savedStates=new Map(snapshot.cars.map(car=>[car.handle,car.state] as const));
   await this.pool.restoreSnapshot(snapshot.pool,async handle=>{
-   const saved=this.word(handle);
-   const entity=await this.host.spawn(saved.model,{...saved.position},saved.heading);
+   const saved=this.word(handle),entity=await this.host.spawn(saved.model,{...saved.position},saved.heading);
    if(entity&&saved.moved)this.host.place(entity,{...saved.position},saved.heading);
-   if(entity&&saved.state!==undefined)this.host.restore?.(entity,saved.state);
+   const state=savedStates.get(handle);if(entity&&state!==undefined)this.host.restore?.(entity,state);
    return entity;
   });
  }
