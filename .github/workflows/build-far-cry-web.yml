@@ -1,0 +1,51 @@
+name: Build Far Cry Web
+
+on:
+  push:
+    branches:
+      - far-cry-web
+    paths:
+      - "far-cry-web/**"
+      - ".github/workflows/build-far-cry-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Validate build script
+        run: bash -n scripts/build-bottleship.sh
+        working-directory: far-cry-web
+
+      - name: Install wrapper dependencies
+        run: npm install
+        working-directory: far-cry-web
+
+      - name: Build BottleShip Far Cry player
+        run: npm run build
+        working-directory: far-cry-web
+        env:
+          BOTTLESHIP_REF: v0.8.0
+
+      - name: Upload static site
+        uses: actions/upload-artifact@v4
+        with:
+          name: far-cry-web-dist
+          path: far-cry-web/dist/
+          if-no-files-found: error
+          retention-days: 7
