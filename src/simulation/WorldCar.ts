@@ -1805,7 +1805,7 @@ export class WorldCar {
   this.alpha=snapshot.flags.alpha;this.autopilot=snapshot.autopilot?{...snapshot.autopilot}:undefined;
   this.autopilotFields=snapshot.autopilotFields?{...snapshot.autopilotFields}:undefined;this.recordingSlot=snapshot.recordingSlot;
   this.recordingControls=snapshot.recordingControls?{...snapshot.recordingControls}:undefined;
-  if(snapshot.colors){this.assets.colors=snapshot.colors as unknown as typeof this.assets.colors;this.car.setColors(this.assets.colors);}
+  if(snapshot.colors){const colors=snapshot.colors as unknown as NonNullable<typeof this.assets.colors>;this.assets.colors=colors;this.car.setColors(colors);}
   if(snapshot.colourIndices)this.assets.colourIndices=[...snapshot.colourIndices];if(snapshot.colourVariation!==undefined)this.assets.colourVariation=snapshot.colourVariation;
   this.input.pedals.accelerate=snapshot.controls.accelerate;this.input.pedals.brake=snapshot.controls.brake;this.input.pedals.handbrake=snapshot.controls.handbrake;
   this.input.pedals.engineOn=snapshot.controls.engineOn;this.input.pedals.automaticallyHandbrake=snapshot.controls.automaticallyHandbrake;this.input.steering.steeringAxis=snapshot.controls.steeringAxis;
