@@ -41,6 +41,8 @@ export class Progression {
  savedLocation?:{x:number;y:number;z:number;heading:number;timeMinutes:number;weekDay?:number;area?:number;enexStack?:number[]};private saveTime=0;
  /** Whether stored progress was loaded (cash, weapons, stats or a save point), which New Game would throw away. */
  hadSave=false;
+ /** True when a saved player transform and live movement state was restored. */
+ hasSimulationState=false;
  /** The save's revision this tab last read or wrote; a write bumps it. */
  private revision=0;
  /** The text the next save would write if nothing has changed since the last one. */
