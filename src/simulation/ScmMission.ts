@@ -90,7 +90,7 @@ export interface ScmMissionEntitySnapshot {
 export interface ScmMissionExecutionSnapshot {
  version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;gameState:import('../engine/ScmGameState').ScmGameStateSnapshot;entities:ScmMissionEntitySnapshot;
  missionClockMs:number;elapsedMs:number;frameMs:number;started:boolean;
- worldContext?:{area:number;enexStack:number[]};
+ worldContext?:{area:number;enexStack:number[];playerVehicle?:import('./WorldCar').WorldCarSnapshot};
 }
 /** What the browser can answer for the script while it runs its opening. */
 /** eScriptedTaskStatus and the scripts' FINISHED_TASK. */
