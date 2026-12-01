@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK="${TMPDIR:-/tmp}/far-cry-bottleship"
+REF="${BOTTLESHIP_REF:-v0.8.0}"
+
+echo "[far-cry-web] Preparing BottleShip ${REF}"
+
+if ! command -v bun >/dev/null 2>&1; then
+  echo "[far-cry-web] Installing Bun"
+  curl -fsSL https://bun.sh/install | bash
+  export BUN_INSTALL="${HOME}/.bun"
+  export PATH="${BUN_INSTALL}/bin:${PATH}"
+fi
+
+if [ -d "${WORK}/.git" ]; then
+  rm -rf "${WORK}"
+fi
+
+git clone --depth 1 --branch "${REF}" --recurse-submodules https://github.com/jenissimo/bottleship.git "${WORK}"
+
+cd "${WORK}"
+
+# Build the player under /player/ so the Far Cry landing page can live at the site root.
+node --input-type=module -e '
+  import fs from "node:fs";
+  const path = "vite.config.ts";
+  let source = fs.readFileSync(path, "utf8");
+  const marker = "export default defineConfig({";
+  if (!source.includes(marker)) throw new Error("BottleShip Vite config marker not found");
+  source = source.replace(marker, marker + "\\n  base: \"/player/\",");
+  fs.writeFileSync(path, source);
+'
+
+# The upstream public demo bundles are hosted separately by BottleShip.
+# Do not show broken /apps/*.wgb links on this self-hosted static build.
+printf '[]\\n' > public/games-catalog.json
+
+bun install --frozen-lockfile
+bun run build
+
+rm -rf "${ROOT}/dist"
+mkdir -p "${ROOT}/dist/player"
+cp -R dist/. "${ROOT}/dist/player/"
+
+cat > "${ROOT}/dist/index.html" <<'HTML'
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071019">
+  <meta name="description" content="Far Cry 1 в браузере на iPhone и компьютере. Локальный запуск оригинальной игры через BottleShip.">
+  <title>Far Cry — Web Edition</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#071019;color:#edf4f7}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 75% 15%,#174b50 0,transparent 36%),linear-gradient(155deg,#071019 0%,#0b1c22 52%,#081116 100%)}
+    main{max-width:920px;margin:auto;padding:clamp(22px,6vw,64px) clamp(18px,5vw,36px) 36px}
+    .eyebrow{font-size:11px;letter-spacing:.22em;color:#9eb4b6}
+    h1{font-size:clamp(42px,9vw,82px);line-height:.92;letter-spacing:-.055em;margin:18px 0 16px}
+    h1 span{display:block;color:#9ac8b5}
+    .lead{max-width:600px;color:#b8c8cb;line-height:1.65;font-size:16px}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
+    a.button{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:8px;text-decoration:none;font-weight:750;letter-spacing:.04em}
+    .primary{background:#b4d7c6;color:#071019}
+    .secondary{border:1px solid #496269;color:#e5f0ef}
+    .panel{border:1px solid #29444a;background:#0b171dcc;border-radius:14px;padding:20px;margin-top:24px}
+    h2{font-size:18px;margin:0 0 12px}
+    ol{padding-left:22px;margin:0;color:#bdcccf;line-height:1.7}
+    li+li{margin-top:7px}
+    .note{font-size:13px;color:#90a6aa;line-height:1.6;margin:14px 0 0}
+    .specs{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+    .specs span{border:1px solid #2d4a50;border-radius:999px;padding:7px 11px;font-size:11px;color:#b7cbca}
+    footer{margin-top:32px;font-size:12px;color:#728b90;line-height:1.6}
+    @media(max-width:520px){.actions{display:grid}.actions a{width:100%}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">BROWSER EDITION · CRYENGINE / DIRECT3D 9</div>
+    <h1>FAR CRY <span>WEB EDITION</span></h1>
+    <p class="lead">Оригинальная Far Cry запускается прямо в браузере. Игровые файлы обрабатываются локально на устройстве и не загружаются на наш сервер.</p>
+    <div class="actions">
+      <a class="button primary" href="/player/">ЗАПУСТИТЬ ИГРОВОЙ ДВИЖОК</a>
+      <a class="button secondary" href="https://bottleship.happydog.games/" target="_blank" rel="noreferrer">ДЕМО FAR CRY RESEARCH</a>
+    </div>
+    <section class="panel">
+      <h2>Как запустить полную игру</h2>
+      <ol>
+        <li>Открой игровой движок и нажми <b>Add game</b>.</li>
+        <li>Импортируй собственную копию Far Cry: поддерживаемый GOG offline installer или готовый файл <b>.wgb</b>.</li>
+        <li>Для GOG-инсталлятора выбери setup EXE и все относящиеся к нему BIN-файлы с исходными именами.</li>
+        <li>После импорта выбери Far Cry в библиотеке и запусти игру.</li>
+      </ol>
+      <p class="note">Если установочная папка находится на Windows-ПК, её можно упаковать в WGB через инструменты BottleShip, затем перенести один WGB-файл в приложение «Файлы» на iPhone. Для iOS Safari удобнее импортировать один WGB, чем выбирать тысячи отдельных файлов.</p>
+    </section>
+    <section class="panel">
+      <h2>Совместимость и ограничения</h2>
+      <p class="note">BottleShip 0.8 отмечает полную Far Cry как playable. На iPhone требуется Safari с WebGPU и SharedArrayBuffer. Для этого сайта включена cross-origin isolation. Первая загрузка больших игровых архивов может занять время и потребовать свободное место в хранилище.</p>
+      <div class="specs"><span>iPhone Safari · iOS 27</span><span>WebGPU</span><span>WebAssembly</span><span>Локальные сохранения</span><span>Сенсорное управление</span></div>
+    </section>
+    <footer>Игровой движок BottleShip распространяется по Apache-2.0. Far Cry и её игровые ресурсы принадлежат правообладателям. Сайт не содержит коммерческих игровых файлов — используй собственную легальную копию.</footer>
+  </main>
+</body>
+</html>
+HTML
+
+echo "[far-cry-web] BottleShip player and Far Cry landing page built into ${ROOT}/dist"
