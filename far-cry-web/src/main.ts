@@ -16,7 +16,7 @@ app.innerHTML = `
     </section>
     <section class="panel">
       <div class="panel-head"><div><small class="eyebrow">ИГРОВОЙ МИР · ЭТАП 1</small><h1>Загрузка оригинального уровня</h1></div><span class="chip">CRYENGINE 1</span></div>
-      <p>Выберите папку установленной Far Cry. Загрузчик индексирует игровые файлы, открывает PAK-архивы и собирает сцену из оригинального ландшафта, воды, объектов и растительности.</p>
+      <p>Первый тест — оригинальная демоверсия Far Cry, миссия Fort. <a href="https://www.moddb.com/games/far-cry/downloads/far-cry-demo-1" target="_blank" rel="noreferrer">Скачать демо (около 497 МБ)</a>. Сначала установите её на Windows, затем выберите папку установленной демоверсии: загрузчик найдёт .cry-уровень, PAK-архивы и соберёт сцену.</p>
       <div class="actions"><label class="file-button primary" for="folder">ВЫБРАТЬ ПАПКУ FAR CRY</label><label class="file-button secondary" for="files">ВЫБРАТЬ ФАЙЛЫ ВРУЧНУЮ</label></div>
       <input id="folder" type="file" webkitdirectory directory multiple /><input id="files" type="file" multiple accept=".zip,.cry,.pak,.cgf,.cga,.caf,.cal,.dds,.xml,.lyr" />
       <div class="selection hidden" id="levelChooser"><label for="levelSelect">НАЙДЕННЫЕ УРОВНИ</label><select id="levelSelect"></select><button class="load-button" id="loadLevel">ЗАГРУЗИТЬ УРОВЕНЬ</button></div>
