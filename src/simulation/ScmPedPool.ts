@@ -49,7 +49,7 @@ export interface ScmPedPoolHost<Ped>{
  release(ped:Ped,keepTask?:boolean):void;
 }
 /** What the script said about a ped, which answers for it until the browser has built one. */
-interface ScriptPed{pedType:number;model?:number|string;position:{x:number;y:number;z:number};heading:number;health:number;maxHealth:number;dead:boolean;
+export interface ScriptPed{pedType:number;model?:number|string;position:{x:number;y:number;z:number};heading:number;health:number;maxHealth:number;dead:boolean;
  /** The car the ped rides in, once a script has put it in one. */
  ride?:{vehicle:number;seat:number|'driver';offset?:{x:number;y:number;z:number}};
  /** CPed::m_fArmour, which ADD_ARMOUR_TO_CHAR raises. */
@@ -67,6 +67,11 @@ interface ScriptPed{pedType:number;model?:number|string;position:{x:number;y:num
 const PED_TYPE_CIVMALE=4,PED_TYPE_CIVFEMALE=5,PED_TYPE_PROSTITUTE=22;
 /** CPed's starting health, which SET_CHAR_HEALTH raises the maximum along with. */
 const DEFAULT_PED_HEALTH=100;
+/** Script-visible ped state and stable handles. Host-specific animation/task objects are restored separately. */
+export interface ScmPedPoolSnapshot {
+ version:1;pool:import('./ScmEntityPool').ScmEntityPoolSnapshot;
+ peds:{handle:number;state:ScriptPed}[];
+}
 export class ScmPedPool<Ped>{
  private readonly pool:ScmEntityPool<Ped>;
  private readonly said=new Map<number,ScriptPed>();
@@ -273,4 +278,49 @@ export class ScmPedPool<Ped>{
   this.pool.apply(handle,ped=>{this.host.release(ped,keepTask);});
   this.pool.markNoLongerNeeded(handle);this.said.delete(handle);
  }
+ /** Save every script-owned ped and the stable SCM handle table. */
+ createSnapshot():ScmPedPoolSnapshot{
+  const pool=this.pool.createSnapshot();
+  const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
+  const peds=[...this.said].map(([handle,state])=>({handle,state:clone(state)}));
+  requireAsset(peds.length===pool.records.length&&pool.records.every(record=>peds.some(ped=>ped.handle===record.handle)),'Script ped handle table is inconsistent.');
+  return {version:1,pool,peds};
+ }
+ /** Rebuild peds after the referenced vehicle pool has been restored. */
+ async restoreSnapshot(snapshot:ScmPedPoolSnapshot){
+  requireAsset(snapshot.version===1&&snapshot.peds.length===snapshot.pool.records.length,'Invalid script ped snapshot.');
+  const seen=new Set<number>();
+  for(const ped of snapshot.peds){
+   const s=ped.state;
+   requireAsset(Number.isInteger(ped.handle)&&ped.handle>0&&!seen.has(ped.handle),'Invalid or duplicate script ped handle.');
+   requireAsset(Number.isInteger(s.pedType)&&[s.position?.x,s.position?.y,s.position?.z,s.heading,s.health,s.maxHealth].every(Number.isFinite),'Invalid script ped state.');
+   requireAsset(typeof s.dead==='boolean'&&(s.model===undefined||typeof s.model==='string'||typeof s.model==='number'),'Invalid script ped flags or model.');
+   if(s.armour!==undefined)requireAsset(Number.isFinite(s.armour),'Invalid script ped armour.');
+   if(s.ride)requireAsset(Number.isInteger(s.ride.vehicle)&&Number.isInteger(s.ride.seat)||s.ride.seat==='driver','Invalid script ped vehicle reference.');
+   seen.add(ped.handle);
+  }
+  requireAsset(snapshot.pool.records.every(record=>seen.has(record.handle)),'Script ped snapshot does not match its handle table.');
+  const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
+  for(const ped of snapshot.peds)this.said.set(ped.handle,clone(ped.state));
+  await this.pool.restoreSnapshot(snapshot.pool,async handle=>{
+   const s=this.word(handle);let entity:Ped|undefined;
+   if(s.ride){
+    if(s.ride.offset)entity=await this.host.spawnOnCar(s.pedType,s.model??PED_TYPE_CIVMALE,s.ride.vehicle,s.ride.offset);
+    else entity=await this.host.spawnInCar(s.pedType,s.model??PED_TYPE_CIVMALE,s.ride.vehicle,s.ride.seat);
+   }else entity=await this.host.spawn(s.pedType,s.model??PED_TYPE_CIVMALE,{...s.position});
+   if(!entity)return undefined;
+   if(!s.ride){this.host.place(entity,{...s.position});this.host.setHeading(entity,s.heading);}
+   this.host.setHealth(entity,s.dead?0:s.health);
+   if(s.armour!==undefined)this.host.setArmour?.(entity,s.armour);
+   if(s.accuracy!==undefined)this.host.setAccuracy(entity,s.accuracy);
+   if(s.shootingRate!==undefined)this.host.setShootingRate?.(entity,s.shootingRate);
+   if(s.invulnerable!==undefined)this.host.setInvulnerable(entity,s.invulnerable);
+   if(s.proofs)this.host.setProofs(entity,{...s.proofs});
+   if(s.animGroup)this.host.setAnimGroup?.(entity,s.animGroup);
+   if(s.weapon)this.host.giveWeapon?.(entity,s.weapon.type,s.weapon.ammo);
+   if(s.dead)this.host.kill(entity);
+   return entity;
+  });
+ }
+
 }
