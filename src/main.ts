@@ -42,6 +42,8 @@ import {NativeShinyTexts} from './render/NativeShinyTexts';
 import {pedSignalQuad,type ShinyQuad} from './world/nativeShinyTexts';
 import {nativeWeaponMovement} from './weapons/nativeWeaponMovement';
 import {Progression} from './simulation/Progression';
+import {SaveSlotStorage} from './simulation/SaveSlots';
+import {FullSaveStore} from './simulation/FullSaveStore';
 /** A script heading, degrees clockwise from north, as the yaw the browser turns bodies by. */
 const scriptYaw=(degrees:number)=>degrees*Math.PI/180+Math.PI;
 /** SET_CHAR_ROTATION's x and y in degrees as a tilt in radians, none when both are nought. */
@@ -1045,6 +1047,7 @@ async function boot() {
   /** A window the step waits for: a save point's, a restart's from indoors, or (`script`) the scene a script's teleport or
    * SET_AREA_VISIBLE took the player into, where he stays as the script put him. */
   let savedTransfer:{x:number;y:number;z:number;heading:number;quiet?:boolean;area?:number;enexStack?:number[];script?:boolean}|undefined,savedTransferInstalling=false,scriptAreaHold=false;
+  let savedTransferReady:Promise<void>|undefined,finishSavedTransfer:(()=>void)|undefined;
   /** Saved driving/body stats restore after MAIN/INITIAL defaults, at the same INTRO boundary as saved-world return. */
   let startupStatsBound=false;
   /** Whether a loaded game has had the new game's INTRO ended for it. */
@@ -1190,6 +1193,15 @@ async function boot() {
   const shownScript={brief:'',big:['','','','','','',''],help:'',helpRevision:0};
   // CHud::DrawScriptText's two passes: the script's DISPLAY_TEXT lines and boxes under and over the screen fade.
   const scriptText=new ScriptTextLayer(hud.element.querySelector('.screen-fade')!,hud.element.querySelector('.screen-fade')!);
+  hud.bindMsklFontTools(async files=>{
+    const {loadMsklNativeScriptFonts}=await import('./ui/NativeScriptFonts');
+    scriptText.setFonts(loadMsklNativeScriptFonts(files.txd,files.fontsDat));
+  },async()=>{
+    scriptText.loadFonts(async()=>{
+      const {loadNativeScriptFonts}=await import('./ui/NativeScriptFonts');
+      return loadNativeScriptFonts(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href);
+    });
+  });
   let nativeScriptSpriteError:string|undefined;
   hud.messageClock=()=>gameTimeMs;
   // CGarages::TriggerMessage for 5 s (the garages' own line; a world without a script gets the prompt line instead).
@@ -1224,12 +1236,44 @@ async function boot() {
   carDamageHost.fullCompletion=weapons.inventory.fullCompletion;carDamageHost.headScriptName=()=>mission?.runtime.headName;carDamageHost.addPropertyDamage=dollars=>mission?.runtime.game.stats.increment(STAT_COST_OF_PROPERTY_DAMAGED,dollars);
   // SET_RAILTRACK_RESISTANCE_MULT's multiplier on CVehicle::ms_fRailTrackResistance.
   railTrackResistance.multiplier=()=>mission?.runtime.game.railTrackResistanceMultiplier??1;
-  let progressStorage:Storage|undefined;try{progressStorage=localStorage;}catch{}
+  let progressStorage:SaveSlotStorage|undefined;try{progressStorage=new SaveSlotStorage(localStorage);}catch{}
+  const fullSaveStore=new FullSaveStore();
+  let pendingExecutionSnapshot:import('./simulation/ScmMission').ScmMissionExecutionSnapshot|undefined;
+  let restoringExecution=false,restoredExecutionSnapshot=false,switchingSaveSlot=false,fullSaveElapsed=0;
+  const createFullSaveSnapshot=()=>{
+   if(!mission)throw new Error('SCM mission is not ready to save.');
+   const snapshot=mission.createExecutionSnapshot(),area=render.lighting.area;
+   snapshot.worldContext={area,enexStack:area>0&&entryExits?entryExits.stack.map(e=>entryExits!.pool.indexOf(e)).filter(i=>i>=0):[],
+    ...(fleet?.occupied&&!fleet.occupied.missionCar?{playerVehicle:fleet.occupied.createSnapshot()}:{})};
+   return snapshot;
+  };
+  try{pendingExecutionSnapshot=await fullSaveStore.load(progressStorage?.activeSlot??1);}
+  catch(error){console.warn('Could not read the full game save',error);}
+
   // A New Game whose old save could not be cleared comes back with ?new-game: the old progress is not read, and the
   // flag leaves the address so a later reload loads what the new game has saved since.
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
+  if(freshGame){pendingExecutionSnapshot=undefined;try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear previous full save for New Game',error);}}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
+  if(!progression.hadSave&&pendingExecutionSnapshot){pendingExecutionSnapshot=undefined;void fullSaveStore.remove(progressStorage?.activeSlot??1).catch(error=>console.warn('Could not clear orphaned full save',error));}
+  if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
+  if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
+   if(!mission)return false;
+   const snapshot=createFullSaveSnapshot(),previous=await fullSaveStore.load(slot);
+   await fullSaveStore.save(slot,snapshot);
+   if(!progression.saveToSlot(slot)){
+    try{if(previous)await fullSaveStore.save(slot,previous);else await fullSaveStore.remove(slot);}catch(error){console.error('Could not roll back an incomplete save slot',error);}
+    return false;
+   }
+   return true;
+  },async slot=>{
+   switchingSaveSlot=true;const currentSlot=progressStorage!.activeSlot;progression.save();
+   if(mission){try{await fullSaveStore.save(currentSlot,createFullSaveSnapshot());}
+    catch(error){console.warn('Could not preserve the current full-save slot before switching',error);try{await fullSaveStore.remove(currentSlot);}catch{}}
+   }
+   progressStorage!.activateSlot(slot);location.reload();
+  });else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
@@ -1253,7 +1297,12 @@ async function boot() {
    sens.oninput=()=>{Object.assign(mouseSettings,parseMouseSettings({...mouseSettings,accel:Number(sens.value)}));applyMouseSettings();saveMouseSettings(mouseSettings);};
    invert.onchange=()=>{mouseSettings.invertY=invert.checked;applyMouseSettings();saveMouseSettings(mouseSettings);};}
   progression.onSaveFailed=reason=>hud.message(reason==='conflict'?'Progress was saved from another tab; this tab no longer saves over it. Reload to continue from it.':'Progress could not be saved: browser storage is full or blocked.',8000);
-  const saveProgress=()=>{progression.save();};window.addEventListener('pagehide',saveProgress);
+  const saveProgress=()=>{
+   if(switchingSaveSlot)return;
+   progression.save();
+   if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
+    catch(error){console.warn('Full save on pagehide skipped',error);}}
+  };window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress();});
    const PICKUP_TEXT:Record<string,string>={HO:'Horseshoes',OY:'Oysters',SN:'Snapshots'};
    // Dead armed peds drop their gun for its leftover rounds (one-shot pickups).
    let dropAssets:{load:(weapon:number)=>Promise<{asset?:{model:any;textures:any}}>} | undefined;
@@ -2339,8 +2388,18 @@ async function boot() {
   void defaultObjectDefs.then(defs=>{if(alive&&defs&&!localObjectDefs)importedScene?.setObjectData(defs);});
   let resolvedObjectDefs:ReadonlyMap<string,import('./assets/objectData').ObjectDataRecord>|undefined;
   void defaultObjectDefs.then(defs=>{resolvedObjectDefs=defs;});
-  void afterStartPackage.then(()=>{
-    if(alive)scriptText.loadFonts(async()=>{const {loadNativeScriptFonts}=await import('./ui/NativeScriptFonts');return loadNativeScriptFonts(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href);});
+  void afterStartPackage.then(async()=>{
+    if(!alive)return;
+    const base=new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href;
+    const [{loadNativeScriptFonts,loadMsklNativeScriptFonts},{loadMsklFontFiles}]=await Promise.all([
+      import('./ui/NativeScriptFonts'),import('./ui/msklFontStorage')
+    ]);
+    if(!alive)return;
+    try{
+      const stored=await loadMsklFontFiles();
+      if(alive&&stored){scriptText.setFonts(loadMsklNativeScriptFonts(stored.txd,stored.fontsDat));return;}
+    }catch{/* A damaged local override must not prevent the standard PC font from loading. */}
+    if(alive)scriptText.loadFonts(()=>loadNativeScriptFonts(base));
   });
   void afterStartPackage.then(async()=>{const {createNativeScriptSprites}=await import('./ui/NativeScriptSprites');if(alive)scriptText.setSprites(createNativeScriptSprites(new URL(`${import.meta.env.BASE_URL}play/world/`,location.href).href));}).catch(error=>{nativeScriptSpriteError=String(error);});
   /** CObject health per placed prop collider. A prop reinstalled after streaming starts over, as a recreated CObject does. */
@@ -3270,7 +3329,7 @@ async function boot() {
       // A new game opens on MAIN's DO_FADE 0 0, but the script is only built once the world is there, a few seconds
       // after the button: until then the screen is held black, so Grove Street and the HUD do not flash up before the
       // opening's title card. Loading a save point (which skips INTRO) fades straight in.
-      if (!progression.savedLocation && !mission) { openingHoldAt = performance.now(); cameraFade.alpha = 255; cameraFade.value = 255; cameraFade.fading = false; hud.fade(true, 0); }
+      if (!progression.savedLocation && !pendingExecutionSnapshot && !mission) { openingHoldAt = performance.now(); cameraFade.alpha = 255; cameraFade.value = 255; cameraFade.fading = false; hud.fade(true, 0); }
       if (!progression.savedLocation && STARTING_LOADOUT) { grantStartingLoadout(weapons.inventory, sim.player, mission?.runtime.game.playerInfo.maxArmour ?? 100); progression.save(); }
     }
     paused = false; sound.setPlaying(true); last = performance.now(); clock.reset(); input.clear(); hud.setMenu(false); hud.menuMessage(''); canvas.focus();
@@ -3639,6 +3698,7 @@ async function boot() {
   for(const type of ['pointerdown','keydown','input','change','resize'] as const)window.addEventListener(type,redrawHeld,{capture:true,passive:true});
   canvas.addEventListener('webglcontextrestored',redrawHeld);
   function animate(now: number) {
+  if(restoringExecution){frame=requestAnimationFrame(animate);return;}
     if (!alive) return;
     frame = requestAnimationFrame(animate);
     // Frame pacing: the limiter's 30 a second in play, 10 a second under the menu, or every display frame when off.
@@ -4454,6 +4514,10 @@ async function boot() {
           moveSpeed:v?{x:v.x/50,y:-v.z/50,z:v.y/50}:{x:0,y:0,z:0},collided:car?car.entitiesCollided:bike?bike.entitiesCollided():1,lost:car?car.wrecked||car.drowning||under:bike?bike.wrecked||under:false});
         }
         progression.tick(step);
+  fullSaveElapsed+=step;
+  // Full execution snapshots are CPU-heavy; limit background serialization to once per minute.
+  if(fullSaveElapsed>=60){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
+   catch(error){console.warn('Periodic full save skipped',error);}}}
         carEntry.drivingSkill=progression.drivingSkill;
         if(entryExits&&importedScene&&!interiorTransfer){
          const active=entryExits.active;
@@ -4936,7 +5000,7 @@ async function boot() {
         if(!mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){cameraFade.fade(1000,1,gameTimeMs);hud.fade(false,1000);}
         openingHoldAt=undefined;
       }
-      if(!introSkipped&&progression.savedLocation&&mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){
+      if(!introSkipped&&!restoredExecutionSnapshot&&progression.savedLocation&&mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){
         introSkipped=true;const runtime=mission.runtime;
         for(const slot of [...runtime.active])if(slot.thread.base>0)runtime.terminateAllWithName(slot.thread.name);
         runtime.game.alreadyRunningAMissionScript=false;runtime.game.displayAreaName=true;
@@ -4946,7 +5010,7 @@ async function boot() {
         if(runtime.game.onAMissionFlag)new DataView(runtime.scriptSpace.buffer,runtime.scriptSpace.byteOffset,runtime.scriptSpace.byteLength).setUint32(runtime.game.onAMissionFlag,0,true);
         // A 0 ms fade-in never finishes in CCamera::ProcessFade, so the shortest that does.
         runtime.world?.fade(1,1,performance.now());
-        restoreSavedLocation(progression.savedLocation,!savedTransfer&&!progression.savedLocation.area);
+        restoreSavedLocation(progression.savedLocation,!savedTransfer&&!progression.savedLocation.area&&!progression.hasSimulationState);
       }
       if(clock.hours!==set[0]||clock.minutes!==set[1]||clock.seconds!==set[2]||clock.currentDay!==set[3]){sim.timeMinutes=clock.hours*60+clock.minutes+clock.seconds/60;sim.weekDay=clock.currentDay;}
     }
@@ -5515,7 +5579,7 @@ async function boot() {
    * area (the game clock is suspended meanwhile), then the teleport. */
   /** The last save point's clock and, with `place`, where the player stood and faced there. */
   function restoreSavedLocation(saved:NonNullable<typeof progression.savedLocation>,place:boolean){
-    sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;
+    if(!progression.hasSimulationState){sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;}
     if(!place)return;
     const position={x:saved.x,y:saved.z,z:-saved.y};
     sim.flushPlayerTasks();sim.player.position={...position};sim.player.previous={...position};sim.player.heading=saved.heading;
@@ -5637,7 +5701,7 @@ async function boot() {
         hud.button('play').hidden = false; hud.button('play').textContent = walkDemo?`Explore ${included.name}`:'Walk imported scene';
         // The front end's Start Game offers New Game beside the saved game: FESZ_QR asks first, and the page starts over.
         const newGame=hud.button('new-game');newGame.hidden=!(walkDemo&&(progression.savedLocation||progression.hadSave));newGame.textContent=gxtText('FES_NGA','New Game');
-        newGame.onclick=()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;if(progression.startNewGame())location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
+        newGame.onclick=async()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;switchingSaveSlot=true;const cleared=progression.startNewGame();try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear the full save for New Game',error);}if(cleared)location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
         // A phone has no keys to name: the touch controls' own words.
         const howToWalk=touch?'Your left thumb walks; drag on the right to look.':walkDemo?'WASD to walk, Shift to sprint, Space to jump.':'WASD to walk; Space to jump.';
         // An iPhone's browser cannot take the screen: the home screen can.
@@ -5956,11 +6020,13 @@ async function boot() {
               if(importedScene)staticWorld?.effects(importedScene.partNames());
               if(Array.isArray(data.tags)){tagManager=new NativeTagManager(data.tags);tagManager.load(progression.tags);}if(Array.isArray(data.setPieces))setPieces=new NativeSetPieces(data.setPieces);if(data.entryExits){const interiors=data.entryExits.archives.includes('gta_int.img');entryExits=new EntryExitManager(data.entryExits.rows,Math.random,area=>area===0||interiors);entryExits.applyScript(data.entryExits.script);}if(Array.isArray(data.savePoints))savePoints=data.savePoints;if(Array.isArray(data.radarBlips))navigation?.setScriptBlips(data.radarBlips);if(data.restartPoints)nativeRestart.load(data.restartPoints);
               // A save point outside the starting region needs its own terrain before the player can stand there.
-              const saved=progression.savedLocation;
+              const context=pendingExecutionSnapshot?.worldContext;
+              const saved=context?{x:sim.player.position.x,y:-sim.player.position.z,z:sim.player.position.y,heading:sim.player.heading,
+               timeMinutes:sim.timeMinutes,weekDay:sim.weekDay,area:context.area,enexStack:context.enexStack}:progression.savedLocation;
               // So does one inside an interior, wherever it is: the interior streams as its door would load it.
               const savedInside=!!saved?.area&&!!entryExits?.areaAvailable(saved.area);
               if(saved&&!savedTransfer&&!flightTransfer&&(savedInside||!saved.area&&Math.hypot(saved.x-sim.player.position.x,-saved.y-sim.player.position.z)>150)){
-                savedTransfer=saved;sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;fleet?.generateEvenIfClose();
+                savedTransfer=saved;if(pendingExecutionSnapshot)savedTransferReady=new Promise(resolve=>{finishSavedTransfer=resolve;});sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;fleet?.generateEvenIfClose();
                 // As a door does: the outside stops following, so none of its windows lands after the interior.
                 if(savedInside){follower?.stop();clearTimeout(followTimer);pendingFollowingData=undefined;}
                 staticWorld?.request(-1,savedInside?{x:saved.x,y:saved.y,radius:100,includeCollisionBounds:true,interior:saved.area}:{x:saved.x,y:saved.y,radius:180,lodRadius:1000,includeCollisionBounds:true});
@@ -6074,7 +6140,7 @@ async function boot() {
               // and stops at the first command this runtime has not ported, which its snapshot reports.
               if(worldZones&&data.script&&!mission){
                const zones=worldZones;
-               void import('./simulation/ScmMission').then(({ScmMission})=>{
+               void import('./simulation/ScmMission').then(async ({ScmMission})=>{
                 mission=new ScmMission(new Uint8Array(data.script),zones,{
                   frontendAudioEvent:event=>sound.frontend(event),
                   retuneRadio:station=>{sound.nativeEngine?.retuneRadio(station);},
@@ -6165,6 +6231,10 @@ async function boot() {
                   const low=position.z<=-100;let y=position.z;
                   if(low){const hit=sim.world.castRay(new RAPIER.Ray({x:position.x,y:1000,z:-position.y},{x:0,y:-1,z:0}),2000,true,RAPIER.QueryFilterFlags.ONLY_FIXED);y=hit?1000-hit.timeOfImpact:20;}
                   return await pedestrians?.spawnScripted(await pedestrians.scriptPedModel(id),{x:position.x,y,z:-position.y},scriptYaw(0),low,pedType)??undefined;
+                 },
+                 resolveScriptPed:async(id,position,heading)=>{
+                  const model=await pedestrians?.scriptPedModel(id)??id;
+                  return pedestrians?.findRestoredScriptPed(model,{x:position.x,y:position.z,z:-position.y},scriptYaw(heading))??undefined;
                  },
                  // A ped riding in a car goes where the car goes, so nothing a script says about where it
                  // stands, how it walks or what it looks at reaches it; onFoot answers nothing for one, and
@@ -6865,6 +6935,10 @@ async function boot() {
                  spawnScriptVehicle:async(model,position,heading,componentsToUse)=>{
                   if(!fleet||typeof model!=='number')return undefined;
                   return await fleet.spawnScriptVehicle(model,{x:position.x,y:position.z,z:-position.y},scriptCarRotation(heading),componentsToUse).catch(()=>undefined);
+                 },
+                 resolveScriptVehicle:async(model,position,heading)=>{
+                  if(!fleet||typeof model!=='number')return undefined;
+                  return fleet.resolveScriptVehicle(model,{x:position.x,y:position.z,z:-position.y},scriptCarRotation(heading));
                  },
                  // The script's (x, y, z) is the renderer's (x, z, -y), the player's feet on z. In a car, the car goes with
                  // him, its centre of mass GetDistanceFromCentreOfMassToBaseOfModel above the point.
@@ -7605,7 +7679,13 @@ async function boot() {
                 if(Array.isArray(data.audioZones))mission.runtime.game.audioZones.load(data.audioZones);
                 if(Array.isArray(data.cullZones)&&!cullZones.attributeZones.length&&!cullZones.tunnelZones.length)cullZones.load(data.cullZones);
                // A failure here would leave the script silent, so it is reported rather than swallowed.
-               }).catch(error=>{console.error('ScmMission failed to start',error);});
+               if(pendingExecutionSnapshot){
+                restoringExecution=true;
+                try{if(savedTransferReady)await savedTransferReady;if(pendingExecutionSnapshot.worldContext?.playerVehicle){if(!fleet)throw new Error('Vehicle fleet is not ready.');worldCar=await fleet.restorePlayerVehicle(pendingExecutionSnapshot.worldContext.playerVehicle);}await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
+                catch(error){console.error('SCM execution restore failed',error);hud.menuMessage('Не удалось восстановить полный снимок. Загружено обычное состояние игры.');}
+                finally{restoringExecution=false;clock.reset();}
+               }
+               }).catch(error=>{restoringExecution=false;console.error('ScmMission failed to start',error);});
               }
               // CGangWars over the zone gang strengths. CreateAttackWave as iOS has it (0x1001b0b58): two groups, Gang1's and
               // Gang2's (attackWaveComposition), each lined up across its way in from a point of attack on the car paths.
@@ -7727,6 +7807,7 @@ async function boot() {
               // in an interior fell through the street's empty sky beneath it.
               savedTransferInstalling=true;
               void (async()=>{
+               try{
                 const installed=await replaceWalkTerrain({...data,followId:undefined,preservePosition:false,preferredSpawn:{x:target.x,z:-target.y},...(running||target.script?{keepPlayer:true}:{})}).catch(()=>false).finally(()=>{savedTransferInstalling=false;});
                 if(!installed||!alive){if(!target.quiet)hud.message('Your save point could not be loaded.');return;}
                 if(!target.script){
@@ -7746,6 +7827,7 @@ async function boot() {
                   const door=entryExits.stack.at(-1);if(door){spawnPointSky(door);entryExits.enteredBy=door.link??door;}}}
                 else follower=new SceneRegionFollower({x:target.x,y:target.y,radius:180,lodRadius:1000,includeCollisionBounds:true});
                 if(!target.quiet)hud.message('Loaded your last save point.');
+               }finally{finishSavedTransfer?.();finishSavedTransfer=undefined;savedTransferReady=undefined;}
               })();return;
             }
             if(data.type==='terrain'&&data.followId===-2&&interiorTransfer){void finishInteriorTransfer(data);return;}
@@ -7769,7 +7851,7 @@ async function boot() {
             if(data.type==='error'){
               if(interiorTransfer&&data.followId===-2){failInteriorTransfer(data.message);return;}
               // A save point's or a restart's window that failed lets the frozen step go; outdoors the follower asks again.
-              if(savedTransfer&&data.followId===-1){const target=savedTransfer;savedTransfer=undefined;if(!target.quiet)hud.message('Your save point could not be loaded.');
+              if(savedTransfer&&data.followId===-1){const target=savedTransfer;savedTransfer=undefined;finishSavedTransfer?.();finishSavedTransfer=undefined;savedTransferReady=undefined;if(!target.quiet)hud.message('Your save point could not be loaded.');
                 if(!target.area&&target.quiet){follower=new SceneRegionFollower({x:target.x,y:target.y,radius:180,lodRadius:1000,includeCollisionBounds:true});scriptTeleported=true;}
                 // A script's interior that would not load leaves the outside window it was asked from following again.
                 else if(target.script&&importedScene?.area===0)follower=new SceneRegionFollower({x:sim.player.position.x,y:-sim.player.position.z,radius:180,lodRadius:1000,includeCollisionBounds:true});
@@ -7813,7 +7895,7 @@ async function boot() {
   }
   frame = requestAnimationFrame(animate);
   cleanup = () => { sessionCharacterChannel.close(); disposeWater(); disposeSunTexture(); disposeObjectData(); disposeLighting(); characterChannel?.close();
-    alive = false; scriptText.dispose();pendingPrebuild?.job.dispose();pendingPrebuild=undefined; progression.save();window.removeEventListener('pagehide',saveProgress);for(const type of ['pointerdown','keydown','input','change','resize'] as const)window.removeEventListener(type,redrawHeld,{capture:true});canvas.removeEventListener('webglcontextrestored',redrawHeld);worldFx.dispose();breakManager.resetAll();breakPieces.dispose();weatherEffects.dispose();movingFog.dispose();birdsMesh.dispose();worldCoronas.dispose();lightPools.dispose();pickups.dispose();drops.dispose();occupants.dispose();sirens.dispose();skids.dispose();wakes.dispose();wantedHud.dispose();weaponView.dispose();weapons.dispose();arsenal.dispose();traffic?.dispose(); police?.dispose(); emergency?.dispose(); driveby?.dispose(); pedestrians?.dispose(); if(fleet)fleet.dispose();else worldCar?.dispose();staticWorld?.dispose();clearTimeout(followTimer);follower?.stop();sceneChannel?.close(); importedScene?.dispose(); cancelAnimationFrame(frame); input.dispose(); sound.dispose(); render.dispose(); sim.dispose();
+    alive = false;fullSaveStore.close(); scriptText.dispose();pendingPrebuild?.job.dispose();pendingPrebuild=undefined; progression.save();window.removeEventListener('pagehide',saveProgress);for(const type of ['pointerdown','keydown','input','change','resize'] as const)window.removeEventListener(type,redrawHeld,{capture:true});canvas.removeEventListener('webglcontextrestored',redrawHeld);worldFx.dispose();breakManager.resetAll();breakPieces.dispose();weatherEffects.dispose();movingFog.dispose();birdsMesh.dispose();worldCoronas.dispose();lightPools.dispose();pickups.dispose();drops.dispose();occupants.dispose();sirens.dispose();skids.dispose();wakes.dispose();wantedHud.dispose();weaponView.dispose();weapons.dispose();arsenal.dispose();traffic?.dispose(); police?.dispose(); emergency?.dispose(); driveby?.dispose(); pedestrians?.dispose(); if(fleet)fleet.dispose();else worldCar?.dispose();staticWorld?.dispose();clearTimeout(followTimer);follower?.stop();sceneChannel?.close(); importedScene?.dispose(); cancelAnimationFrame(frame); input.dispose(); sound.dispose(); render.dispose(); sim.dispose();
     window.removeEventListener('touchstart',onTouchStart,{capture:true});window.removeEventListener('touchmove',onTouchMove,{capture:true});for(const type of ['touchend','touchcancel'] as const)window.removeEventListener(type,onTouchEnd,{capture:true});for(const type of ['keydown','mousedown'] as const)window.removeEventListener(type,onKeyOrMouse,{capture:true});upright?.removeEventListener('change',onUpright);window.removeEventListener('popstate',onPopState);document.removeEventListener('fullscreenchange',onFullscreenChange);
     document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('blur', onBlur);
     document.removeEventListener('pointerlockchange', onLockChange); canvas.removeEventListener('webglcontextlost', onContextLost); canvas.removeEventListener('webglcontextrestored', onContextRestored);

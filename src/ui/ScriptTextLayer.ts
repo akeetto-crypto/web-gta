@@ -4,6 +4,7 @@ import type {NativeScriptFonts} from './NativeScriptFonts';
 import {NativeScriptFontLoader} from './NativeScriptFontLoader';
 import type {NativeScriptSprites} from './NativeScriptSprites';
 import {scriptTextSuppressed} from './nativeScriptTextTokens';
+import {setNativeScriptFontMetrics} from './nativeScriptTextWidth';
 import {scriptFontLineHeight,scriptFontBackgroundBounds,scriptRasterLayout,scriptFontAdvance} from './nativeScriptFontLayout';
 import {scriptWindowHeaderLine} from './nativeScriptWindow';
 /* CHud::DrawScriptText: the script's DISPLAY_TEXT lines and DRAW_RECT boxes for the frame, in two passes. CHud::Draw
@@ -82,7 +83,7 @@ export class ScriptTextLayer{
  /** The layer cancels retries on replacement/teardown; fallback text remains until the atlas arrives. */
  loadFonts(load:()=>Promise<NativeScriptFonts>){if(this.disposed)return;this.fontLoader?.dispose();this.fontLoader=new NativeScriptFontLoader(load,fonts=>this.installFonts(fonts));}
  setFonts(fonts:NativeScriptFonts){this.fontLoader?.dispose();this.fontLoader=undefined;this.installFonts(fonts);}
- private installFonts(fonts:NativeScriptFonts){if(this.disposed){fonts.dispose();return;}if(this.fonts!==fonts)this.fonts?.dispose();this.fonts=fonts;this.before.invalidate();this.after.invalidate();}
+ private installFonts(fonts:NativeScriptFonts){if(this.disposed){fonts.dispose();return;}if(this.fonts!==fonts)this.fonts?.dispose();this.fonts=fonts;fonts.activate();this.before.invalidate();this.after.invalidate();}
  private readonly before=new Pass('script-text before-fade');
  private readonly after=new Pass('script-text after-fade');
  /** `beforeFade` goes where CHud::Draw's layer is (under the fade), the other over it. */
@@ -97,5 +98,5 @@ export class ScriptTextLayer{
    pass.draw(lines,rectangles,width,height,ratio,this.fonts,this.sprites,headers);
   }
  }
- dispose(){if(this.disposed)return;this.disposed=true;this.fontLoader?.dispose();this.fontLoader=undefined;this.before.dispose();this.after.dispose();this.fonts?.dispose();this.fonts=undefined;this.sprites?.dispose();this.sprites=undefined;}
+ dispose(){if(this.disposed)return;this.disposed=true;this.fontLoader?.dispose();this.fontLoader=undefined;this.before.dispose();this.after.dispose();this.fonts?.dispose();this.fonts=undefined;setNativeScriptFontMetrics();this.sprites?.dispose();this.sprites=undefined;}
 }

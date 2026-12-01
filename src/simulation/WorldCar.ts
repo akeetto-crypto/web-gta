@@ -82,6 +82,28 @@ export function tickAlarm(alarm:number,dt:number){return Math.max(0,alarm-Math.m
 /** handling.cfg `^ 0` (STDCARAMIMS) for cars loaded without their anim group rows. */
 export const DEFAULT_VEHICLE_ANIM_GROUP:VehicleAnimGroupData={id:0,first:0,second:0,flags:0,special:0,times:{getIn:.5,jumpOut:0,getOut:-.5,jackedOut:-.3,fallOut:.3},openOut:[.41,.8],closeIn:[.3,.45],openIn:[.06,.43],closeOut:[.2,.43]};
 type V3={x:number;y:number;z:number};
+/** Serializable physical and native damage state for one already-constructed vehicle. */
+export interface WorldCarSnapshot {
+ version:1;modelId:number;
+ body:{translation:V3;rotation:{x:number;y:number;z:number;w:number};linearVelocity:V3;angularVelocity:V3;enabled:boolean};
+ health:number;burnTimer:number;wrecked:boolean;occupied?:boolean;driverInput?:boolean;scriptDriven?:boolean;exitHandbrake?:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
+ doors:{angle:number;prevAngle:number;angVel:number;hitOpenStop:boolean}[];
+ upgrades:[number,number][];upgradedStereo:boolean;wheelScale:number;paintjob:number;engineBroken:boolean;
+ bombOnBoard:number;bombTimerMs:number;bombInstalledByPlayer:boolean;bombDetonatedByPlayer:boolean;pendingExplosion:boolean;explosionByPlayer:boolean;cutsceneExplosion?:{shake:boolean;bits:boolean;explosion:boolean;sound:boolean};
+ missionCar:boolean;consideredByPlayer:boolean;noUpsideDownDamage:boolean;useCarCheats:boolean;freebies:boolean;
+ tyresDontBurst:boolean;onlyDamagedByPlayer:boolean;takeLessDamage:boolean;petrolTankIsWeakPoint:boolean;taxiLight:boolean;
+ canBeDamaged:boolean;canBeVisiblyDamaged:boolean;proofs?:{bullet:boolean;fire:boolean;explosion:boolean;collision:boolean;melee:boolean};
+ airResistanceMultiplier:number;heavy:boolean;healthFlags:{engineRunning:boolean;frozen:boolean;inWater:boolean;drowning:boolean;waterTight:boolean};
+ flags:{driverless:boolean;driverLeaving:boolean;driverDead:boolean;driverOut:boolean;holdForEntry:boolean;remoteControlled:boolean;
+  locked:boolean;alarm:number;alarmArmed:boolean;areaCode:number;scriptVisible:boolean;lightsOn:boolean;lightsFlag:boolean;
+  overrideLights:number;dirtLevel:number;alpha:number;trafficOrigin:boolean;gang?:number};
+ autopilot?:TrafficControls;autopilotFields?:WorldCar['autopilotFields'];recordingSlot:number;
+ recordingControls?:{steerAngle:number;gas:number;brake:number;handbrake:boolean};
+ colors?:number[][];colourIndices?:[number,number,number,number];colourVariation?:number;
+ controls:{accelerate:number;brake:number;handbrake:boolean;engineOn:boolean;automaticallyHandbrake:boolean;steeringAxis:number};
+ movingComponent:{angle:number;previous:number};cementDrumPhase:number;
+}
+
 /** Browser (x, y up, z south) to native (x, y north, z up). */
 const native=(v:V3):Vec=>[v.x,-v.z,v.y];
 /** CVehicle::InflictDamage's chance, out of 128, that an AI ped's round on a car's body bursts a tyre (iOS jump table
@@ -1684,6 +1706,120 @@ export class WorldCar {
   // SetupLightingForEntity's multiplier feeds the car pipeline's reflection strength (gSpecIntensity).
   this.car.setReflection(contact);
  }
+
+ /** Capture the vehicle's live Rapier state and native vehicle damage/configuration state. */
+ createSnapshot():WorldCarSnapshot{
+  const body=this.car.body,t=body.translation(),q=body.rotation(),v=body.linvel(),w=body.angvel();
+  return {version:1,modelId:this.modelId,body:{translation:{x:t.x,y:t.y,z:t.z},rotation:{x:q.x,y:q.y,z:q.z,w:q.w},
+   linearVelocity:{x:v.x,y:v.y,z:v.z},angularVelocity:{x:w.x,y:w.y,z:w.z},enabled:body.isEnabled()},
+   health:this.health,burnTimer:this.burnTimer,wrecked:this.wrecked,occupied:this.occupied,driverInput:this.driverInput,scriptDriven:this.scriptDriven,exitHandbrake:this.exitHandbrake,
+   damageState:{panels:[...this.damageState.panels],doors:[...this.damageState.doors],lights:[...this.damageState.lights],wheels:[...this.damageState.wheels]},
+   doors:this.doors.map(d=>({angle:d.angle,prevAngle:d.prevAngle,angVel:d.angVel,hitOpenStop:d.hitOpenStop})),
+   upgrades:[...this.upgrades],upgradedStereo:this.upgradedStereo,wheelScale:this.wheelScale,paintjob:this.paintjob,engineBroken:this.engineBroken,
+   bombOnBoard:this.bombOnBoard,bombTimerMs:this.bombTimerMs,bombInstalledByPlayer:this.bombInstalledByPlayer,bombDetonatedByPlayer:this.bombDetonatedByPlayer,pendingExplosion:this.pendingExplosion,explosionByPlayer:this.explosionByPlayer,cutsceneExplosion:this.cutsceneExplosion?{...this.cutsceneExplosion}:undefined,
+   missionCar:this.missionCar,consideredByPlayer:this.consideredByPlayer,noUpsideDownDamage:this.noUpsideDownDamage,useCarCheats:this.useCarCheats,
+   freebies:this.freebies,tyresDontBurst:this.tyresDontBurst,onlyDamagedByPlayer:this.onlyDamagedByPlayer,takeLessDamage:this.takeLessDamage,
+   petrolTankIsWeakPoint:this.petrolTankIsWeakPoint,taxiLight:this.taxiLight,canBeDamaged:this.canBeDamaged,canBeVisiblyDamaged:this.canBeVisiblyDamaged,
+   proofs:this.proofs?{...this.proofs}:undefined,airResistanceMultiplier:this.airResistanceMultiplier,heavy:this.heavy,
+   healthFlags:{engineRunning:this.engineRunning,frozen:this.frozen,inWater:this.inWater,drowning:this.drowning,waterTight:this.waterTight},
+   flags:{driverless:this.driverless,driverLeaving:this.driverLeaving,driverDead:this.driverDead,driverOut:this.driverOut,holdForEntry:this.holdForEntry,
+    remoteControlled:this.remoteControlled,locked:this.locked,alarm:this.alarm,alarmArmed:this.alarmArmed,areaCode:this.areaCode,
+    scriptVisible:this.scriptVisible,lightsOn:this.lightsOn,lightsFlag:this.lightsFlag,overrideLights:this.overrideLights,dirtLevel:this.dirtLevel,
+    alpha:this.alpha,trafficOrigin:this.trafficOrigin,gang:this.gang},
+   autopilot:this.autopilot?{...this.autopilot,native:this.autopilot.native?{...this.autopilot.native}:undefined}:undefined,
+   autopilotFields:this.autopilotFields?{...this.autopilotFields}:undefined,recordingSlot:this.recordingSlot,
+   recordingControls:this.recordingControls?{...this.recordingControls}:undefined,
+   colors:this.assets.colors?.map(row=>[...row]),colourIndices:this.assets.colourIndices?[...this.assets.colourIndices]:undefined,colourVariation:this.assets.colourVariation,
+   controls:{accelerate:this.input.pedals.accelerate,brake:this.input.pedals.brake,handbrake:this.input.pedals.handbrake,engineOn:this.input.pedals.engineOn,automaticallyHandbrake:this.input.pedals.automaticallyHandbrake,steeringAxis:this.input.steering.steeringAxis},
+   movingComponent:{angle:this.movingComponent.angle,previous:this.movingComponent.previous},cementDrumPhase:this.cementDrumPhase};
+ }
+ /** Apply a snapshot to a newly constructed vehicle of the same model, after its model assets and collision are ready. */
+ restoreSnapshot(snapshot:WorldCarSnapshot){
+  requireAsset(snapshot.version===1&&snapshot.modelId===this.modelId,'Vehicle snapshot model does not match the constructed vehicle.');
+  const finite=(v:V3)=>[v?.x,v?.y,v?.z].every(Number.isFinite);
+  requireAsset(finite(snapshot.body.translation)&&finite(snapshot.body.linearVelocity)&&finite(snapshot.body.angularVelocity)&&
+   [snapshot.body.rotation?.x,snapshot.body.rotation?.y,snapshot.body.rotation?.z,snapshot.body.rotation?.w].every(Number.isFinite),
+   'Invalid vehicle physical state.');
+  requireAsset(snapshot.damageState.panels.length===this.damageState.panels.length&&snapshot.damageState.doors.length===this.damageState.doors.length&&
+   snapshot.damageState.lights.length===this.damageState.lights.length&&snapshot.damageState.wheels.length===this.damageState.wheels.length&&
+   snapshot.doors.length===this.doors.length,'Invalid vehicle damage component arrays.');
+  requireAsset(snapshot.damageState.panels.every(n=>Number.isInteger(n)&&n>=0&&n<=4)&&snapshot.damageState.doors.every(n=>Number.isInteger(n)&&n>=0&&n<=4)&&
+   snapshot.damageState.wheels.every(n=>Number.isInteger(n)&&n>=0&&n<=2)&&snapshot.damageState.lights.every(n=>typeof n==='boolean'),
+   'Invalid vehicle damage component values.');
+  requireAsset([snapshot.health,snapshot.burnTimer,snapshot.wheelScale,snapshot.paintjob,snapshot.bombTimerMs,snapshot.airResistanceMultiplier,
+   snapshot.flags.alarm,snapshot.flags.areaCode,snapshot.flags.overrideLights,snapshot.flags.dirtLevel,snapshot.flags.alpha,
+   snapshot.movingComponent.angle,snapshot.movingComponent.previous,snapshot.cementDrumPhase].every(Number.isFinite),
+   'Invalid vehicle numeric state.');
+  requireAsset(snapshot.doors.every(d=>[d.angle,d.prevAngle,d.angVel].every(Number.isFinite)&&typeof d.hitOpenStop==='boolean'),
+   'Invalid vehicle door state.');
+  requireAsset(snapshot.upgrades.every(([slot,model])=>Number.isInteger(slot)&&Number.isInteger(model)),'Invalid vehicle upgrades.');
+  const rotationLength=Math.hypot(snapshot.body.rotation.x,snapshot.body.rotation.y,snapshot.body.rotation.z,snapshot.body.rotation.w);
+  requireAsset(rotationLength>1e-8,'Invalid vehicle rotation quaternion.');
+  if(snapshot.proofs)requireAsset(Object.values(snapshot.proofs).every(v=>typeof v==='boolean'),'Invalid vehicle damage proofs.');
+  if(snapshot.colors)requireAsset(snapshot.colors.length===4&&snapshot.colors.every(row=>row.length===3&&row.every(Number.isFinite)),'Invalid vehicle paint colors.');
+  if(snapshot.colourIndices)requireAsset(snapshot.colourIndices.length===4&&snapshot.colourIndices.every(Number.isInteger),'Invalid vehicle paint indices.');
+  if(snapshot.colourVariation!==undefined)requireAsset(Number.isFinite(snapshot.colourVariation),'Invalid vehicle paint variation.');
+  if(snapshot.autopilot){
+   requireAsset([snapshot.autopilot.throttle,snapshot.autopilot.brake,snapshot.autopilot.steering].every(Number.isFinite)&&typeof snapshot.autopilot.handbrake==='boolean',
+    'Invalid vehicle autopilot controls.');
+   if(snapshot.autopilot.native)requireAsset([snapshot.autopilot.native.steerAngle,snapshot.autopilot.native.gas,snapshot.autopilot.native.brake].every(Number.isFinite)&&
+    typeof snapshot.autopilot.native.handbrake==='boolean','Invalid native vehicle autopilot controls.');
+  }
+  if(snapshot.autopilotFields)requireAsset(Object.values(snapshot.autopilotFields).every(v=>v===undefined||Number.isFinite(v)),'Invalid vehicle autopilot fields.');
+  if(snapshot.recordingControls)requireAsset([snapshot.recordingControls.steerAngle,snapshot.recordingControls.gas,snapshot.recordingControls.brake].every(Number.isFinite)&&
+   typeof snapshot.recordingControls.handbrake==='boolean','Invalid vehicle recording controls.');
+  requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
+   [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
+
+  const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.occupied??false,snapshot.driverInput??false,snapshot.scriptDriven??false,snapshot.exitHandbrake??false,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
+   snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
+   snapshot.freebies,snapshot.tyresDontBurst,snapshot.onlyDamagedByPlayer,snapshot.takeLessDamage,snapshot.petrolTankIsWeakPoint,
+   snapshot.taxiLight,snapshot.canBeDamaged,snapshot.canBeVisiblyDamaged,snapshot.heavy,snapshot.healthFlags.engineRunning,
+   snapshot.healthFlags.frozen,snapshot.healthFlags.inWater,snapshot.healthFlags.drowning,snapshot.healthFlags.waterTight,
+   snapshot.flags.driverless,snapshot.flags.driverLeaving,snapshot.flags.driverDead,snapshot.flags.driverOut,snapshot.flags.holdForEntry,
+   snapshot.flags.remoteControlled,snapshot.flags.locked,snapshot.flags.alarmArmed,snapshot.flags.scriptVisible,snapshot.flags.lightsOn,
+   snapshot.flags.lightsFlag,snapshot.flags.trafficOrigin];
+  requireAsset(bools.every(v=>typeof v==='boolean'),'Invalid vehicle flags.');
+  this.health=snapshot.health;this.burnTimer=snapshot.burnTimer;this.wrecked=snapshot.wrecked;
+  this.occupied=snapshot.occupied??false;this.driverInput=snapshot.driverInput??this.occupied;this.scriptDriven=snapshot.scriptDriven??false;this.exitHandbrake=snapshot.exitHandbrake??false;
+  this.damageState.panels.splice(0,this.damageState.panels.length,...snapshot.damageState.panels);
+  this.damageState.doors.splice(0,this.damageState.doors.length,...snapshot.damageState.doors);
+  this.damageState.lights.splice(0,this.damageState.lights.length,...snapshot.damageState.lights);
+  this.damageState.wheels.splice(0,this.damageState.wheels.length,...snapshot.damageState.wheels);
+  snapshot.doors.forEach((s,i)=>{const d=this.doors[i];d.angle=s.angle;d.prevAngle=s.prevAngle;d.angVel=s.angVel;d.hitOpenStop=s.hitOpenStop;this.car.setDoorAngle(i,d.axis,d.angle);});
+  this.upgrades.clear();for(const [slot,model] of snapshot.upgrades)this.upgrades.set(slot,model);
+  this.upgradedStereo=snapshot.upgradedStereo;this.wheelScale=snapshot.wheelScale;this.paintjob=snapshot.paintjob;this.engineBroken=snapshot.engineBroken;
+  this.bombOnBoard=snapshot.bombOnBoard;this.bombTimerMs=snapshot.bombTimerMs;this.bombInstalledByPlayer=snapshot.bombInstalledByPlayer;
+  this.bombDetonatedByPlayer=snapshot.bombDetonatedByPlayer;this.pendingExplosion=snapshot.pendingExplosion;this.explosionByPlayer=snapshot.explosionByPlayer;this.cutsceneExplosion=snapshot.cutsceneExplosion?{...snapshot.cutsceneExplosion}:undefined;this.missionCar=snapshot.missionCar;this.consideredByPlayer=snapshot.consideredByPlayer;
+  this.noUpsideDownDamage=snapshot.noUpsideDownDamage;this.useCarCheats=snapshot.useCarCheats;this.freebies=snapshot.freebies;
+  this.tyresDontBurst=snapshot.tyresDontBurst;this.onlyDamagedByPlayer=snapshot.onlyDamagedByPlayer;this.takeLessDamage=snapshot.takeLessDamage;
+  this.petrolTankIsWeakPoint=snapshot.petrolTankIsWeakPoint;this.taxiLight=snapshot.taxiLight;this.canBeDamaged=snapshot.canBeDamaged;
+  this.canBeVisiblyDamaged=snapshot.canBeVisiblyDamaged;this.proofs=snapshot.proofs?{...snapshot.proofs}:undefined;
+  this.setAirResistanceMultiplier(snapshot.airResistanceMultiplier);this.heavy=snapshot.heavy;
+  this.engineRunning=snapshot.healthFlags.engineRunning;this.frozen=snapshot.healthFlags.frozen;this.inWater=snapshot.healthFlags.inWater;
+  this.drowning=snapshot.healthFlags.drowning;this.waterTight=snapshot.healthFlags.waterTight;
+  Object.assign(this,{driverless:snapshot.flags.driverless,driverLeaving:snapshot.flags.driverLeaving,driverDead:snapshot.flags.driverDead,
+   driverOut:snapshot.flags.driverOut,holdForEntry:snapshot.flags.holdForEntry,remoteControlled:snapshot.flags.remoteControlled,
+   locked:snapshot.flags.locked,alarm:snapshot.flags.alarm,alarmArmed:snapshot.flags.alarmArmed,areaCode:snapshot.flags.areaCode,
+   scriptVisible:snapshot.flags.scriptVisible,lightsOn:snapshot.flags.lightsOn,lightsFlag:snapshot.flags.lightsFlag,
+   overrideLights:snapshot.flags.overrideLights,dirtLevel:snapshot.flags.dirtLevel,trafficOrigin:snapshot.flags.trafficOrigin,gang:snapshot.flags.gang});
+  this.alpha=snapshot.flags.alpha;this.autopilot=snapshot.autopilot?{...snapshot.autopilot}:undefined;
+  this.autopilotFields=snapshot.autopilotFields?{...snapshot.autopilotFields}:undefined;this.recordingSlot=snapshot.recordingSlot;
+  this.recordingControls=snapshot.recordingControls?{...snapshot.recordingControls}:undefined;
+  if(snapshot.colors){const colors=snapshot.colors as unknown as NonNullable<typeof this.assets.colors>;this.assets.colors=colors;this.car.setColors(colors);}
+  if(snapshot.colourIndices)this.assets.colourIndices=[...snapshot.colourIndices];if(snapshot.colourVariation!==undefined)this.assets.colourVariation=snapshot.colourVariation;
+  this.input.pedals.accelerate=snapshot.controls.accelerate;this.input.pedals.brake=snapshot.controls.brake;this.input.pedals.handbrake=snapshot.controls.handbrake;
+  this.input.pedals.engineOn=snapshot.controls.engineOn;this.input.pedals.automaticallyHandbrake=snapshot.controls.automaticallyHandbrake;this.input.steering.steeringAxis=snapshot.controls.steeringAxis;
+  this.movingComponent.angle=snapshot.movingComponent.angle;this.movingComponent.previous=snapshot.movingComponent.previous;
+  this.cementDrumPhase=snapshot.cementDrumPhase;this.visiblyDamaged=snapshot.damageState.panels.some(s=>s!==0)||snapshot.damageState.doors.some(s=>s===2||s===3);
+  this.visual={};this.refreshVisuals(true);this.car.setScorched(this.wrecked);
+  (['frontLeft','rearLeft','frontRight','rearRight'] as const).forEach((wheel,i)=>this.car.setWheelHidden(wheel,this.damageState.wheels[i]===2||this.wrecked&&i===0));
+  const body=this.car.body;body.setTranslation(snapshot.body.translation,true);body.setRotation(snapshot.body.rotation,true);
+  body.setLinvel(snapshot.body.linearVelocity,true);body.setAngvel(snapshot.body.angularVelocity,true);body.setEnabled(snapshot.body.enabled);
+  this.car.root.visible=this.scriptVisible;
+  if(this.occupied){this.sim.playerCollider.setEnabled(false);this.sim.cameraExcludedBody=this.car.body;}
+ }
+
  private readonly disposers:(()=>void)[]=[];
  /** Something held for this car (a paintjob's texture) let go with it. */
  whenDisposed(release:()=>void){if(this.disposed)release();else this.disposers.push(release);}

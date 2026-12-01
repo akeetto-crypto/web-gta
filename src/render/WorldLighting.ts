@@ -128,7 +128,7 @@ export class WorldLighting {
     this.nativeMoon.update(camera,minutes,!!native&&this.area===0,this.sunTexture.extraTexture('coronamoon'),sourceFov,Math.max(native?.skyFoggyness??this.skyWeather.foggyness,this.skyWeather.cloudCoverage));
     if(advanceSun)this.skyTimeMs=(this.skyTimeMs+Math.max(0,seconds)*1000)%0x100000000;
     this.streak.update(camera,minutes,this.skyTimeMs,!!native?.extraSunny&&this.area===0);
-    this.water.update(this.area,native?.water,this.sunTexture.waterTexture,this.skyTimeMs,this.cameraWorldPosition);
+    this.water.update(this.area,native?.water,this.sunTexture.waterTexture,this.skyTimeMs,this.cameraWorldPosition,minutes,{top:native?.top??sample.top,horizon:native?.horizon??sample.horizon,sunColor:native?.sunCore??sample.sun});
     this.lowClouds.update(camera,this.area===0?native?.lowClouds:undefined,this.sunTexture.cloudTexture,sourceFov);
     this.occlusionCache.age+=seconds;
     if(advanceSun)this.sunCoronas.update(minutes,camera,native?.sunCore??sample.sun,native?.sunCorona??sample.sun,seconds,lookMask,this.sunObstructed?this.throttledSunObstructed:undefined,native?.sunSize??0,this.area===0);

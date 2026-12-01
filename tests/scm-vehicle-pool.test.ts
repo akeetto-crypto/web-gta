@@ -152,5 +152,16 @@ describe('turning or moving a car that has driven off',()=>{
   spawned[0].heading=45;
   cars.setPosition(handle,{x:7,y:8,z:1});
   expect(spawned[0].position).toEqual({x:7,y:8,z:1});expect(spawned[0].heading).toBe(45);
+ }); 
+ test('script vehicle pool snapshots round-trip handles and pending transforms',async()=>{
+  const original=pool(),handle=original.pool.create(411,{x:3,y:4,z:5},135);
+  original.pool.setPosition(handle,{x:8,y:9,z:10});original.pool.setHeading(handle,270);
+  await original.settle();
+  const snapshot=original.pool.createSnapshot(),restored=pool();
+  const pending=restored.pool.restoreSnapshot(snapshot);
+  await restored.settle();await pending;
+  expect(restored.pool.createSnapshot()).toEqual(snapshot);
+  expect(restored.pool.entity(handle)).toMatchObject({position:{x:8,y:9,z:10},heading:270});
  });
+
 });

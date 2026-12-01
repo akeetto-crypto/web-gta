@@ -2,7 +2,7 @@ import {describe,expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {ScmThread,type ScmThreadHost,type ScmWorldCommands} from '../src/engine/ScmThread';
 import {ScmGameState} from '../src/engine/ScmGameState';
-import {COL_DAMAGE_EFFECT_SMASH_COMPLETELY,OBJECT_MISSION,OBJECT_MISSION2,fixAngleDegrees} from '../src/engine/ScmObjects';
+import {COL_DAMAGE_EFFECT_SMASH_COMPLETELY,OBJECT_MISSION,OBJECT_MISSION2,ScmObjects,fixAngleDegrees} from '../src/engine/ScmObjects';
 import {readScmHeader,decodeScmInstructions} from '../src/assets/scm';
 
 const file=()=>new Uint8Array(readFileSync('public/play/world/files/scripts/main.scm'));
@@ -283,3 +283,18 @@ describe('object orientation and area',()=>{
   expect(()=>objects.setMass(h,0)).toThrow();
  });
 });
+
+ test('script object pool snapshots preserve records, pending lifts and handle allocation',()=>{
+  const source=new ScmObjects();
+  const first=source.create(123,{x:1,y:2,z:3},{external:false,missionCleanup:true});
+  first.position={x:4,y:5,z:6};first.velocity={x:.1,y:.2,z:.3};first.health=420;first.damaged=true;
+  first.pendingBaseLift={x:4,y:5,z:6};source.pendingBaseLifts.add(first);
+  const second=source.create('crate',{x:7,y:8,z:9},{external:true,missionCleanup:false});
+  source.removeElegantly(second.handle);
+  const snapshot=source.createSnapshot(),restored=new ScmObjects();
+  restored.restoreSnapshot(snapshot);
+  expect(restored.createSnapshot()).toEqual(snapshot);
+  expect(restored.at(first.handle)).toMatchObject({position:{x:4,y:5,z:6},health:420,damaged:true});
+  expect([...restored.pendingBaseLifts].map(o=>o.handle)).toEqual([first.handle]);
+  expect(restored.create(5,{x:0,y:0,z:0},{external:false,missionCleanup:false}).handle).toBe(second.handle+1);
+ });

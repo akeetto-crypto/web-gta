@@ -5,6 +5,7 @@
  * CKeyArray::Search hashes the upper-cased key with CKeyGen (the JAM CRC, a CRC-32 without its final inversion) and
  * binary-searches the sorted hashes. Strings are GXT characters, turned to text by GxtCharToUTF8's table. */
 import {requireAsset} from './binary';
+import {translateGxt} from '../ui/localization';
 
 const CRC_TABLE=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;t[n]=c>>>0;}return t;})();
 /** CKeyGen::GetUppercaseKey: the JAM CRC of the key in upper case. */
@@ -18,10 +19,23 @@ const GXT_CHARS:Readonly<Record<number,string>>={0xb1:'´',0xaf:'¿',0x80:'À',0
  0x88:'Ê',0x89:'Ë',0x8a:'Ì',0x8b:'Í',0x8c:'Î',0x8d:'Ï',0xad:'Ñ',0x8e:'Ò',0x8f:'Ó',0x90:'Ô',0x91:'Ö',0x92:'Ù',0x93:'Ú',0x94:'Û',0x95:'Ü',
  0x96:'ß',0x97:'à',0x98:'á',0x99:'â',0x9a:'ä',0x9b:'æ',0x9c:'ç',0x9d:'è',0x9e:'é',0x9f:'ê',0xa0:'ë',0xa1:'ì',0xa2:'í',0xa3:'î',0xa4:'ï',
  0xae:'ñ',0xa5:'ò',0xa6:'ó',0xa7:'ô',0xa8:'ö',0xa9:'ù',0xaa:'ú',0xab:'û',0xac:'ü',0x5b:'<',0x5d:'>',0x5e:'¡'};
-export function gxtCharsToText(bytes:Uint8Array){let out='';for(const b of bytes)out+=GXT_CHARS[b]??String.fromCharCode(b);return out;}
+export function gxtCharsToText(bytes:Uint8Array,characterMap:Readonly<Record<number,string>>=GXT_CHARS){let out='';for(const b of bytes)out+=characterMap[b]??String.fromCharCode(b);return out;}
 const TEXT_GXT_CODES=new Map(Object.entries(GXT_CHARS).map(([code,text])=>[text,Number(code)]));
+
+// MSKL's fonts.dat assigns these Cyrillic glyphs to the GXT byte range 0x80–0xAF.
+// This is deliberately an opt-in codepage: applying it to the original PC GXT would corrupt Western text.
+export const MSKL_GXT_CHARS:Readonly<Record<number,string>>={
+  0x2a:'ё',0x40:'Ё',0x80:'Б',0x81:'Ф',0x82:'Г',0x83:'Д',0x84:'Ж',0x85:'И',0x86:'Й',0x87:'Л',
+  0x88:'З',0x89:'Ц',0x8a:'Щ',0x8b:'В',0x8c:'П',0x8d:'Ч',0x8e:'Ш',0x8f:'Т',
+  0x90:'Ъ',0x91:'Ы',0x92:'Ь',0x93:'Э',0x94:'Ю',0x95:'Я',0x96:'М',0x97:'б',
+  0x98:'ф',0x99:'г',0x9a:'д',0x9b:'ж',0x9c:'и',0x9d:'й',0x9e:'л',0x9f:'з',
+  0xa0:'ц',0xa1:'щ',0xa2:'в',0xa3:'п',0xa4:'ч',0xa5:'ш',0xa6:'т',0xa7:'ъ',
+  0xa8:'ы',0xa9:'ь',0xaa:'э',0xab:'ю',0xac:'я',0xad:'Н',0xae:'н',0xaf:'м',
+};
+const MSKL_TEXT_GXT_CODES=new Map(Object.entries(MSKL_GXT_CHARS).map(([code,text])=>[text,Number(code)]));
+
 /** Recover the native font's byte index from decoded PC GXT text, including accented and remapped ASCII glyphs. */
-export function gxtFontCode(character:string){return TEXT_GXT_CODES.get(character)??character.codePointAt(0)??0;}
+export function gxtFontCode(character:string){return MSKL_TEXT_GXT_CODES.get(character)??TEXT_GXT_CODES.get(character)??character.codePointAt(0)??0;}
 
 type Table=ReadonlyMap<number,string>;
 export interface Gxt {
@@ -29,9 +43,10 @@ export interface Gxt {
  /** CMissionTextOffsets: each mission table's name and file offset. */
  missions:ReadonlyMap<string,number>;
  bytes:Uint8Array;
+ characterMap?:Readonly<Record<number,string>>;
 }
 const ascii=(b:Uint8Array,at:number,n:number)=>String.fromCharCode(...b.subarray(at,at+n));
-function readKeysAndText(b:Uint8Array,view:DataView,at:number):Map<number,string>{
+function readKeysAndText(b:Uint8Array,view:DataView,at:number,characterMap:Readonly<Record<number,string>>=GXT_CHARS):Map<number,string>{
  requireAsset(ascii(b,at,4)==='TKEY','GXT table lacks TKEY.');
  const keySize=view.getUint32(at+4,true),data=at+8+keySize;
  requireAsset(ascii(b,data,4)==='TDAT','GXT table lacks TDAT.');
@@ -39,21 +54,22 @@ function readKeysAndText(b:Uint8Array,view:DataView,at:number):Map<number,string
  for(let k=0;k<keySize/8;k++){
   const offset=view.getUint32(at+8+k*8,true),hash=view.getUint32(at+12+k*8,true);
   let end=text+offset;while(b[end])end++;
-  out.set(hash,gxtCharsToText(b.subarray(text+offset,end)));
+  out.set(hash,gxtCharsToText(b.subarray(text+offset,end),characterMap));
  }
  return out;
 }
-export function readGxt(b:Uint8Array):Gxt{
+export function readGxt(b:Uint8Array,encoding:'pc'|'mskl'='pc'):Gxt{
  const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
  requireAsset(view.getUint16(2,true)===8,'Only 8-bit GXT files are supported (the PC game encoding).');
  requireAsset(ascii(b,4,4)==='TABL','GXT lacks TABL.');
+ const characterMap=encoding==='mskl'?MSKL_GXT_CHARS:GXT_CHARS;
  const size=view.getUint32(8,true),missions=new Map<string,number>();let main:Map<number,string>|undefined;
  for(let i=0;i<size/12;i++){
   const at=12+i*12,name=ascii(b,at,8).replace(/\0.*$/,''),offset=view.getUint32(at+8,true);
-  if(name==='MAIN')main=readKeysAndText(b,view,offset);else missions.set(name,offset);
+  if(name==='MAIN')main=readKeysAndText(b,view,offset,characterMap);else missions.set(name,offset);
  }
  requireAsset(main,'GXT lacks its MAIN table.');
- return {main,missions,bytes:b};
+ return {main,missions,bytes:b,characterMap};
 }
 
 /** The iOS port's touch wording of the control help (touchGxtText), by table and key hash: while the HUD names the
@@ -68,7 +84,8 @@ export class NativeText {
  get(key:string){
   if(!key||key[0]===' ')return '';
   const hash=gxtKeyHash(key),touch=touchText&&controlNaming()==='touch'?touchText:undefined;
-  return touch?.MAIN?.[hash]??this.gxt.main.get(hash)??(this.mission&&touch?.[this.mission.name]?.[hash])??this.mission?.table.get(hash)??'';
+  const value=touch?.MAIN?.[hash]??this.gxt.main.get(hash)??(this.mission&&touch?.[this.mission.name]?.[hash])??this.mission?.table.get(hash)??'';
+  return translateGxt(key,value,hash);
  }
  /** Whether a key is in MAIN or the loaded mission table. */
  has(key:string){const hash=gxtKeyHash(key);return this.gxt.main.has(hash)||!!this.mission?.table.has(hash);}
@@ -77,7 +94,7 @@ export class NativeText {
   const offset=this.gxt.missions.get(name);
   requireAsset(offset!==undefined,`GXT has no mission table ${name}.`);
   const b=this.gxt.bytes,view=new DataView(b.buffer,b.byteOffset,b.byteLength);
-  this.mission={name,table:readKeysAndText(b,view,offset+8)};
+  this.mission={name,table:readKeysAndText(b,view,offset+8,this.gxt.characterMap??GXT_CHARS)};
  }
  get missionName(){return this.mission?.name??'';}
 }
@@ -85,7 +102,7 @@ let loading:Promise<NativeText>|undefined,current:NativeText|undefined;
 /** TheText once it has loaded. */
 export const loadedText=()=>current;
 /** TheText.Get(key), or the port's own wording until the text has loaded. */
-export function gxtText(key:string,fallback:string){return current?.get(key)||fallback;}
+export function gxtText(key:string,fallback:string){return translateGxt(key,current?.get(key)||fallback);}
 /** CMessages::InsertNumberInString: each ~1~ in turn takes the next number (-1 past the ones given). */
 export function insertNumbers(text:string,...numbers:number[]){let i=0;return text.replace(/~1~/g,()=>String(numbers[i++]??-1));}
 /** The controls a ~k~ token names, as the browser binds them; any other shows its action name. */

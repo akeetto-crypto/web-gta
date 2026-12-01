@@ -34,14 +34,15 @@ import {GARAGE_DOOR_REACH,garageCentre,garageDoorHeight,garageDoorPose,type ScmG
 import {globalSoundLevel,type SoundQuietEvent} from '../ped/nativeSoundEvents';
 import {RANDOM_SAMPLE_MAX} from '../engine/nativeRandomRange';
 import {findZone,worldZoneAt,type WorldZones} from '../assets/worldZones';
-import {ScmVehiclePool} from './ScmVehiclePool';
-import {ScmPedPool,type ScmPedProofs} from './ScmPedPool';
+import {ScmVehiclePool,type ScmVehiclePoolSnapshot} from './ScmVehiclePool';
+import {WorldCar,type WorldCarSnapshot} from './WorldCar';
+import {ScmPedPool,type ScmPedProofs,type ScmPedPoolSnapshot} from './ScmPedPool';
 import {NativePedGroup,LEADER_MEM_ID} from '../ped/nativePedGroup';
 import {findClosestStraightRoad,findNodeCoorsForScript,findNodeCoorsForScriptBetween,findNodeOrientationForCarPlacement,findNthNodeClosestToCoors} from './nativeScriptCarNodes';
 import type {PathArea,PathNode} from '../assets/pathNodes';
 import {MAX_DECISION_CHOICES,type DecisionChoice} from '../ped/nativeDecisionMaker';
 import {PED_SIGHT_TARGET_RAISE,pedSightAngleAndRange} from '../ped/nativePedSight';
-import {isMissionObjectType,type ScmObject} from '../engine/ScmObjects';
+import {isMissionObjectType,type ScmObject,type ScmObjectsSnapshot} from '../engine/ScmObjects';
 import {BLIP_CAR,BLIP_CHAR,BLIP_CONTACT_POINT,BLIP_DISPLAY_BLIPONLY,BLIP_DISPLAY_BOTH,BLIP_DISPLAY_MARKERONLY,BLIP_FLAG_THREAT,BLIP_FLAG_UNK,BLIP_NONE,BLIP_OBJECT,BLIP_PICKUP,BLIP_SPOTLIGHT} from '../engine/ScmRadar';
 import {MODE_ATTACHCAM,MODE_FIXED} from '../engine/ScmCamera';
 import {HUD_COLOURS,HUD_COLOUR_BLUE,HUD_COLOUR_RED,radarTraceColour,radarTraceRgb} from '../ui/nativeHudColours';
@@ -82,6 +83,16 @@ const STAT_CITY_UNLOCKED=181;
 /** MI_NEVADA, whose radar cone floats higher above its box. */
 const MODEL_NEVADA=553;
 
+/** The SCM-owned entity layer. World physics/render entities and ScmGameState remain separate snapshot layers. */
+export interface ScmMissionEntitySnapshot {
+ version:1;vehicles:ScmVehiclePoolSnapshot;peds:ScmPedPoolSnapshot;objects:ScmObjectsSnapshot;
+}
+/** Coordinated SCM execution snapshot. ScmGameState and non-SCM world systems are separate layers. */
+export interface ScmMissionExecutionSnapshot {
+ version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;gameState:import('../engine/ScmGameState').ScmGameStateSnapshot;entities:ScmMissionEntitySnapshot;
+ missionClockMs:number;elapsedMs:number;frameMs:number;started:boolean;
+ worldContext?:{area:number;enexStack:number[];playerVehicle?:import('./WorldCar').WorldCarSnapshot};
+}
 /** What the browser can answer for the script while it runs its opening. */
 /** eScriptedTaskStatus and the scripts' FINISHED_TASK. */
 const TASK_EVENT_ASSOCIATED=0,TASK_TASK_ASSOCIATED=1,FINISHED_TASK=7;
@@ -388,6 +399,7 @@ export interface ScmMissionWorld {
  /* The peds a script creates. As with the cars, the browser cannot build one inside the command, so the host
   * is asked and the pool holds the handle until the model is loaded. */
  spawnScriptPed(pedType:number,model:number|string,position:{x:number;y:number;z:number}):Promise<unknown>;
+ resolveScriptPed?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<unknown|undefined>;
  /** CPopulation::AddPedInCar: the ped starts in a seat of a car the script already made, and rides there. */
  spawnScriptPedInCar(pedType:number,model:number|string,car:unknown,seat:number|'driver'):Promise<unknown>;
  /** The same with the occupation CPopulation::ChooseCivilianOccupationForVehicle would have picked for that car. */
@@ -780,6 +792,7 @@ export interface ScmMissionWorld {
  /** Where the player's vehicle of any kind is and how it lies: native position, axes and CPlaceable::GetHeading in degrees. */
  playerVehiclePose?():{position:{x:number;y:number;z:number};right:{x:number;y:number;z:number};forward:{x:number;y:number;z:number};up:{x:number;y:number;z:number};heading:number}|undefined;
  spawnScriptVehicle(model:number|string,position:{x:number;y:number;z:number},heading:number,componentsToUse?:readonly [number,number]):Promise<unknown>;
+ resolveScriptVehicle?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<unknown|undefined>;
  placeScriptVehicle(car:unknown,position:{x:number;y:number;z:number},heading:number):void;
  /** Fx_c::AddSparks (g_fx), native: the point, the unit direction, its force, the count, no spread across, prt_spark_2,
   * spread 0.4 and life 1 as ADD_SPARKS gives them. */
@@ -3208,9 +3221,10 @@ export class ScmMission {
     const wait=this.nextPedWaitsForCollision;
     return this.world.spawnScriptPed(pedType,this.pedModel(model),position).then(ped=>{if(ped&&wait)this.world.scriptPedWaitForCollision?.(ped);return ped;});
    },
+   resolve:(model,position,heading)=>this.world.resolveScriptPed?.(this.pedModel(model),position,heading)??Promise.resolve(undefined),
    // A ped made in a car the browser is still building waits for the car.
    spawnInCar:async(pedType,model,vehicle,seat)=>this.world.spawnScriptPedInCar(pedType,this.pedModel(model),await this.vehicleOrPlayer(vehicle),seat),
-   spawnRandomInCar:async(vehicle,seat)=>this.world.spawnScriptRandomPedInCar(await this.vehicleOrPlayer(vehicle),seat),
+   spawnRandomInCar:async(vehicle,seat)=>await this.world.spawnScriptRandomPedInCar(await this.vehicleOrPlayer(vehicle),seat)??undefined,
    spawnOnCar:async(pedType,model,vehicle,offset,turret)=>this.world.spawnScriptPedOnCar(pedType,this.pedModel(model),await this.vehicleOrPlayer(vehicle),offset,turret),
    place:(ped,position)=>{this.world.placeScriptPed(ped,position);},
    setHeading:(ped,degrees)=>{this.world.setScriptPedHeading(ped,degrees);},
@@ -3234,12 +3248,15 @@ export class ScmMission {
    release:(ped,keepTask)=>{this.world.releaseScriptPed(ped,keepTask);},
   },SCRIPT_PED_FIRST_HANDLE);
   this.vehicles=new ScmVehiclePool<unknown>({
-   spawn:(model,position,heading)=>this.world.spawnScriptVehicle(model,position,heading),
+   spawn:(model,position,heading)=>this.world.spawnScriptVehicle(model,position,heading)??Promise.resolve(undefined),
+   resolve:(model,position,heading)=>this.world.resolveScriptVehicle?.(model,position,heading)??Promise.resolve(undefined),
    place:(car,position,heading)=>{this.world.placeScriptVehicle(car,position,heading);},
    positionOf:car=>this.world.scriptVehiclePosition(car),
    headingOf:car=>this.world.scriptVehicleHeading(car),
    aliveOf:car=>this.world.scriptVehicleAlive(car),
    remove:car=>{this.world.removeScriptVehicle(car);},
+   snapshot:car=>car instanceof WorldCar?car.createSnapshot():undefined,
+   restore:(car,state)=>{if(car instanceof WorldCar)car.restoreSnapshot(state as WorldCarSnapshot);},
   },SCRIPT_VEHICLE_FIRST_HANDLE);
   this.adapterRef=adapter;
   const {runtime,header}=ScmRuntime.load(script,adapter,this.random);
@@ -4872,6 +4889,37 @@ export class ScmMission {
  }
  /** The objects the script has made, for a host to draw where the runtime says they are. */
  scriptObjects(){return this.runtime.game.objects.all;}
+ /** Capture scheduler memory and SCM-owned entities synchronously at the same idle frame boundary.
+  * This is an execution layer, not a complete world save: ScmGameState and ambient world systems are separate. */
+ createExecutionSnapshot():ScmMissionExecutionSnapshot{
+  const gameState=this.runtime.game.createSnapshot();
+  const runtime=this.runtime.createSnapshot();
+  const entities=this.createEntitySnapshot();
+  return {version:1,runtime,gameState,entities,missionClockMs:this.clockMs,elapsedMs:this.elapsed,frameMs:this.frameMs,started:this.started};
+ }
+ /** Rebuild SCM-owned entities before reactivating their script threads, so restored handles resolve on the first tick. */
+ async restoreExecutionSnapshot(snapshot:ScmMissionExecutionSnapshot){
+  requireAsset(snapshot.version===1,'Unsupported SCM execution snapshot version.');
+  requireAsset(!this.started&&!this.stopped,'SCM execution restore requires a fresh, unstopped mission host.');
+  requireAsset([snapshot.missionClockMs,snapshot.elapsedMs,snapshot.frameMs].every(Number.isFinite)&&snapshot.missionClockMs>=0&&snapshot.elapsedMs>=0&&snapshot.frameMs>=0,
+   'Invalid SCM mission clock state.');
+  this.runtime.game.restoreSnapshot(snapshot.gameState);
+  await this.restoreEntitySnapshot(snapshot.entities);
+  this.runtime.restoreSnapshot(snapshot.runtime);
+  this.clockMs=snapshot.missionClockMs>>>0;this.elapsed=snapshot.elapsedMs;this.frameMs=snapshot.frameMs;this.started=snapshot.started;
+ }
+ /** Capture the script-owned ped, vehicle and object handle layers at a stable frame boundary. */
+ createEntitySnapshot():ScmMissionEntitySnapshot{
+  return {version:1,vehicles:this.vehicles.createSnapshot(),peds:this.peds.createSnapshot(),objects:this.runtime.game.objects.createSnapshot()};
+ }
+ /** Restore vehicles before peds because seated and attached peds refer to vehicle handles. */
+ async restoreEntitySnapshot(snapshot:ScmMissionEntitySnapshot){
+  requireAsset(snapshot.version===1,'Unsupported SCM entity snapshot version.');
+  await this.vehicles.restoreSnapshot(snapshot.vehicles);
+  await this.peds.restoreSnapshot(snapshot.peds);
+  this.runtime.game.objects.restoreSnapshot(snapshot.objects);
+ }
+
  /** The cars the script has made, which outlive any one command. */
  readonly vehicles:ScmVehiclePool<unknown>;
  /** The peds the script has made. */

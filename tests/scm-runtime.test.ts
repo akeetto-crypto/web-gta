@@ -61,3 +61,21 @@ test('a failed start leaves parent IP and existing active threads intact',()=>{
  expect(thread.ip).toBe(128);expect(runtime.active).toHaveLength(1);
  expect(()=>runtime.start(128,Array(35).fill(0))).toThrow('local storage');expect(runtime.active).toHaveLength(1);
 });
+
+test('SCM scheduler snapshots round-trip active threads, stacks, locals and mission state',()=>{
+ const bytes=new Uint8Array(512);
+ bytes.set([...op(1,int(1000)),...op(0x4e)],128);
+ const runtime=new ScmRuntime(bytes);
+ const ordinary=runtime.start(128),mission=runtime.start(128,[],{mission:true});
+ ordinary.thread.name='ordinary';ordinary.thread.condition=true;ordinary.thread.logical=2;
+ ordinary.thread.stack.push(300,320);ordinary.thread.locals.setInt32(12,77,true);
+ mission.thread.name='mission';mission.thread.sceneSkipIp=256;mission.thread.doneDeathArrest=true;
+ runtime.missionLocals.setInt32(20,1234,true);
+ runtime.process(100,16);
+ const snapshot=runtime.createSnapshot();
+ const restored=new ScmRuntime(new Uint8Array(512));
+ restored.restoreSnapshot(snapshot);
+ expect(restored.createSnapshot()).toEqual(snapshot);
+ expect(restored.active.map(s=>s.id)).toEqual(runtime.active.map(s=>s.id));
+ expect(restored.active.map(s=>s.thread.name)).toEqual(['mission','ordinary']);
+});

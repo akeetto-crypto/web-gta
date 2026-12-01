@@ -10,7 +10,7 @@ import {requireAsset} from '../assets/binary';
  * entity it could not make. */
 interface PooledEntity<Entity>{
  handle:number;entity?:Entity;
- settled:boolean;failed:boolean;deleted:boolean;noLongerNeeded:boolean;
+ settled:boolean;failed:boolean;deleted:boolean;noLongerNeeded:boolean;adopted:boolean;
  /** The making now under way, which settles when it does. */
  making?:Promise<void>;
  pending:((entity:Entity)=>void)[];
@@ -20,6 +20,10 @@ export interface ScmEntityPoolHost<Entity>{
  aliveOf(entity:Entity):boolean;
  remove(entity:Entity):void;
 }
+/** Serializable handle table. Browser entities and in-flight work are deliberately not serialized. */
+export interface ScmEntityPoolSnapshot {
+ version:1;next:number;records:{handle:number;failed:boolean;noLongerNeeded:boolean;adopted:boolean}[];
+}
 export class ScmEntityPool<Entity>{
  private readonly records=new Map<number,PooledEntity<Entity>>();
  private next:number;
@@ -27,11 +31,40 @@ export class ScmEntityPool<Entity>{
   * the script addresses by the same commands. */
  constructor(private readonly host:ScmEntityPoolHost<Entity>,first=1){this.next=first;}
  get count(){return this.records.size;}
+ /** Capture a stable handle table. A save is refused while model streaming or deferred commands are in flight. */
+ createSnapshot():ScmEntityPoolSnapshot{
+  const records=[...this.records.values()];
+  requireAsset(records.every(r=>r.settled&&r.pending.length===0),'Cannot snapshot script entities while they are being created.');
+  return {version:1,next:this.next,records:records.map(r=>({handle:r.handle,failed:r.failed,noLongerNeeded:r.noLongerNeeded,adopted:r.adopted}))};
+ }
+ /** Rebuild handles in their original order; the caller supplies the model-specific asynchronous spawn. */
+ async restoreSnapshot(snapshot:ScmEntityPoolSnapshot,spawn:(handle:number)=>Promise<Entity|undefined>){
+  requireAsset(this.records.size===0,'Script entity restore requires an empty pool.');
+  requireAsset(snapshot.version===1&&Number.isInteger(snapshot.next)&&snapshot.next>0,'Invalid script entity snapshot.');
+  const seen=new Set<number>();
+  for(const r of snapshot.records){
+   requireAsset(Number.isInteger(r.handle)&&r.handle>0&&!seen.has(r.handle),'Invalid or duplicate script entity handle.');
+   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean'&&typeof r.adopted==='boolean'&&(!r.failed||!r.adopted),'Invalid script entity flags.');
+   seen.add(r.handle);
+  }
+  requireAsset(snapshot.next>Math.max(0,...seen),'Script entity handle cursor precedes a live handle.');
+  this.next=snapshot.next;
+  const jobs:Promise<void>[]=[];
+  for(const saved of snapshot.records){
+   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,adopted:saved.adopted,pending:[]};
+   this.records.set(saved.handle,record);
+   if(saved.failed){record.settled=true;record.failed=true;}
+   else this.settleInto(record,()=>spawn(saved.handle));
+   if(record.making)jobs.push(record.making);
+  }
+  await Promise.all(jobs);
+ }
+
  get handles():readonly number[]{return [...this.records.keys()];}
  /** A handle now, and the entity when the browser has it. */
  create(spawn:()=>Promise<Entity|undefined>){
   const handle=this.next++;
-  const record:PooledEntity<Entity>={handle,settled:false,failed:false,deleted:false,noLongerNeeded:false,pending:[]};
+  const record:PooledEntity<Entity>={handle,settled:false,failed:false,deleted:false,noLongerNeeded:false,adopted:false,pending:[]};
   this.records.set(handle,record);
   this.settleInto(record,spawn);
   return handle;
@@ -40,7 +73,7 @@ export class ScmEntityPool<Entity>{
   * for a reference to it (GetRef of a carriage the train made). */
  adopt(entity:Entity){
   const handle=this.next++;
-  this.records.set(handle,{handle,entity,settled:true,failed:false,deleted:false,noLongerNeeded:false,pending:[]});
+  this.records.set(handle,{handle,entity,settled:true,failed:false,deleted:false,noLongerNeeded:false,adopted:true,pending:[]});
   return handle;
  }
  /** Swap what a handle names for something else the browser makes, which is what a ped changing from walking
@@ -54,12 +87,12 @@ export class ScmEntityPool<Entity>{
  private settleInto(record:PooledEntity<Entity>,spawn:()=>Promise<Entity|undefined>){
   record.making=spawn().then(entity=>{
    record.settled=true;
-   if(!entity){record.failed=true;return;}
+   if(!entity){record.failed=true;record.adopted=false;return;}
    if(record.deleted){this.host.remove(entity);return;}
    record.entity=entity;
    for(const action of record.pending)action(entity);
    record.pending.length=0;
-  }).catch(()=>{record.settled=true;record.failed=true;});
+  }).catch(()=>{record.settled=true;record.failed=true;record.adopted=false;});
  }
  /** The entity once its making has settled: at once for one already made, nothing for one that failed or has gone. */
  async whenSettled(handle:number):Promise<Entity|undefined>{

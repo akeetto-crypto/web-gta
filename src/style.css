@@ -46,6 +46,7 @@
  * holds beside the game. */
 /* A phone's menu leaves out the desktop's workshop link and Lighting, whose panel takes local timecycle, water and texture files. */
 .touch #character-workshop,.touch #lighting,.touch .lighting-panel{display:none}.controls-panel{margin-top:22px;font-size:12px;line-height:1.7;color:#c9cdbd}.controls-panel b{display:block;color:#e5e1ca;margin-top:12px}
+.save-slots-panel{margin-top:22px;width:min(420px,84vw);font-size:13px;line-height:1.5;color:#d9ddcc}.save-slots-panel h2{margin:0 0 8px;color:#e5e1ca}.save-slot{padding:10px 0;border-bottom:1px solid #ffffff24}.save-slot>small{display:block;color:#b9c3ad;margin:4px 0 8px}.save-slot-actions{display:flex;gap:18px;flex-wrap:wrap}.save-slot-actions button{font-size:14px;color:#c4d69f}.save-slot-actions button:disabled{opacity:.45}.save-slot-actions button:focus-visible{outline:2px solid #c0d394;outline-offset:3px}
 .paused .status,.paused .location,.paused .onboarding,.paused .prompt,.paused .big-message{visibility:hidden}
 .loading-cover{position:absolute;inset:0;display:grid;place-items:center;color:#c9ccad;background:#15221d;font:17px Georgia,serif;z-index:5}
 @media(max-width:900px){.big-message b{font-size:26px}.big-message span{font-size:15px}.status{right:5%;top:4%;gap:8px}.game-time{font-size:21px}.cash{font-size:23px}.weapon{width:42px}.prompt{font-size:12px;bottom:28%;width:90%;white-space:pre-line}.onboarding{font-size:9px;bottom:2%;max-width:95%;white-space:normal;text-align:center}.menu-backdrop{padding:8vw}.menu-location{margin-bottom:24px}.menu button{font-size:17px}.controls-panel{font-size:10px}}
@@ -298,10 +299,10 @@ html.touch{-webkit-tap-highlight-color:transparent}
 /* A phone or a small tablet sideways: the open page (Brief, Controls, Display, Audio) stands beside the menu's list in its own
  * scrolling column, as the port's menu shows its settings, rather than under it, past the bottom of the screen. */
 @media(max-height:550px) and (orientation:landscape){
- .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel):not([hidden])){display:grid;grid-template-columns:minmax(170px,34%) minmax(0,1fr);grid-template-rows:repeat(7,auto) 1fr;column-gap:clamp(16px,3vw,32px);align-items:start;width:100%;max-width:none;height:100%;overflow:hidden;padding-right:0}
- .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel):not([hidden]))>*{grid-column:1;min-width:0}
- .touch .menu>:is(.brief-panel,.controls-panel,.audio-panel,.display-panel):not([hidden]){grid-column:2;grid-row:1/-1;align-self:start;width:auto;max-height:100%;box-sizing:border-box;margin:0;overflow:auto;overscroll-behavior:contain;padding:8px 16px;border-radius:10px;background:rgba(10,21,19,.8)}
- .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel):not([hidden])) .setting{letter-spacing:2px}
+ .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel,.save-slots-panel):not([hidden])){display:grid;grid-template-columns:minmax(170px,34%) minmax(0,1fr);grid-template-rows:repeat(7,auto) 1fr;column-gap:clamp(16px,3vw,32px);align-items:start;width:100%;max-width:none;height:100%;overflow:hidden;padding-right:0}
+ .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel,.save-slots-panel):not([hidden]))>*{grid-column:1;min-width:0}
+ .touch .menu>:is(.brief-panel,.controls-panel,.audio-panel,.display-panel,.save-slots-panel):not([hidden]){grid-column:2;grid-row:1/-1;align-self:start;width:auto;max-height:100%;box-sizing:border-box;margin:0;overflow:auto;overscroll-behavior:contain;padding:8px 16px;border-radius:10px;background:rgba(10,21,19,.8)}
+ .touch .menu:has(> :is(.brief-panel,.controls-panel,.audio-panel,.display-panel,.save-slots-panel):not([hidden])) .setting{letter-spacing:2px}
  .touch .menu-actions button[aria-expanded=true]{color:#b2ca86}
 }
 /* What the game keeps on the device (ui/storagePanel.ts), under the settings. */
@@ -332,3 +333,10 @@ kbd{font:inherit}
    taller than that screen is wide: its words go by the 640-wide screen the width fits (448/640 of it), as a
    letterboxed screen would, not by the height that would make an area's name half the screen across. */
 @media(orientation:portrait){.touch{--hud-h:70vw}}
+
+.translation-tools{margin:14px 0 0;max-width:560px;color:#d9ddcc;font-size:13px;line-height:1.45}
+.translation-tools summary{cursor:pointer;color:#d7e5b4;font-weight:600}
+.translation-tools p{margin:8px 0;color:#b9c3ad}
+.translation-tools button,.translation-tools input{max-width:100%;margin:6px 0;color:#d7e5b4}
+.translation-tools label{display:block;margin-top:8px}
+#translation-pack-status{overflow-wrap:anywhere}

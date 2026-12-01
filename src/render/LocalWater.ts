@@ -3,6 +3,7 @@ import {readWater,visibleWaterPolygons,waterGeometry} from '../assets/water';
 import type {ImportedLighting} from '../world/LocalTimecycle';
 import {WaterLevelIndex} from '../world/waterLevel';
 import {NearestWater} from '../world/nearestWater';
+import {sampleSun} from '../world/sun';
 import {DETAILED_WATER_DIST,DetailedWaterBuilder,WAVE_MULTIPLIERS_X,WAVE_MULTIPLIERS_Y,waterCameraRange,waterSurface,waterWavePhases,type WaterCameraRange,type WaterSurface} from '../world/waterWaves';
 /** Native water surfaces with timecycle color; gameplay heights come from WATER.DAT (no waves).
  * CWaterLevel::RenderWater's split (see waterWaves.ts): polygons render flat outside the camera range (SetCameraRange,
@@ -10,7 +11,7 @@ import {DETAILED_WATER_DIST,DetailedWaterBuilder,WAVE_MULTIPLIERS_X,WAVE_MULTIPL
  * The flat meshes discard their fragments inside the range, which the detailed mesh covers instead. */
 export class LocalWater {
   private meshes:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>[]=[];
-  private uniforms={uDetailRange:{value:new THREE.Vector4(1,1,0,0)},uWavePhase:{value:new THREE.Vector3()},uWavyness:{value:0},uWaveMultX:{value:[...WAVE_MULTIPLIERS_X]},uWaveMultY:{value:[...WAVE_MULTIPLIERS_Y]}};
+  private uniforms={uDetailRange:{value:new THREE.Vector4(1,1,0,0)},uWavePhase:{value:new THREE.Vector3()},uWavyness:{value:0},uWaveMultX:{value:[...WAVE_MULTIPLIERS_X]},uWaveMultY:{value:[...WAVE_MULTIPLIERS_Y]},uCameraPosition:{value:new THREE.Vector3()},uSkyTop:{value:new THREE.Color(0x5b91c4)},uSkyHorizon:{value:new THREE.Color(0xa6c5d8)},uSunDirection:{value:new THREE.Vector3(0,.8,0)},uSunColor:{value:new THREE.Color(0xffe0b0)},uEnvironmentEnabled:{value:0}};
   private material=this.waterMaterial(false);
   private detailMaterial=this.waterMaterial(true);
   private detail=new THREE.Mesh(new THREE.BufferGeometry(),this.detailMaterial);
@@ -33,11 +34,27 @@ export class LocalWater {
     // Native rasters carry display-space bytes. Modulate there, then return to
     // linear space for Three's fog/output stages; never mutate a borrowed texture.
     material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{uCameraPosition:u.uCameraPosition,uSkyTop:u.uSkyTop,uSkyHorizon:u.uSkyHorizon,uSunDirection:u.uSunDirection,uSunColor:u.uSunColor,uEnvironmentEnabled:u.uEnvironmentEnabled});
+      shader.vertexShader='varying vec3 vWaterWorldPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;`);
+      shader.fragmentShader='uniform vec3 uCameraPosition;uniform vec3 uSkyTop;uniform vec3 uSkyHorizon;uniform vec3 uSunDirection;uniform vec3 uSunColor;uniform float uEnvironmentEnabled;varying vec3 vWaterWorldPosition;\n'+shader.fragmentShader;
       const map=THREE.ShaderChunk.map_fragment.replace('diffuseColor *= sampledDiffuseColor;',`
         vec3 displayWater = sRGBTransferOETF(vec4(diffuseColor.rgb,1.0)).rgb;
         diffuseColor.rgb = sRGBTransferEOTF(vec4(displayWater * sampledDiffuseColor.rgb,1.0)).rgb;
         diffuseColor.a *= sampledDiffuseColor.a;`);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',map);
+      shader.fragmentShader=shader.fragmentShader.replace('vec3 outgoingLight = diffuseColor.rgb;',`
+        if(uEnvironmentEnabled>0.5){
+          vec3 viewDir=normalize(uCameraPosition-vWaterWorldPosition);
+          vec3 reflectedDir=reflect(-viewDir,vec3(0.0,1.0,0.0));
+          float skyBlend=smoothstep(-0.08,0.82,reflectedDir.y);
+          vec3 reflectedSky=mix(uSkyHorizon,uSkyTop,skyBlend);
+          float fresnel=0.02+0.98*pow(1.0-max(dot(viewDir,vec3(0.0,1.0,0.0)),0.0),5.0);
+          float sunGlint=pow(max(dot(reflectedDir,normalize(uSunDirection)),0.0),96.0);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.78+reflectedSky*0.22,fresnel*0.62);
+          diffuseColor.rgb+=uSunColor*sunGlint*0.16;
+        }
+        vec3 outgoingLight = diffuseColor.rgb;`);
       if(!detail){
         // RenderFlatWater*: everything outside the camera range; native (x,y) = (x,-z).
         Object.assign(shader.uniforms,{uDetailRange:u.uDetailRange});
@@ -56,7 +73,7 @@ export class LocalWater {
         +sin(uWavePhase.y+6.28318531*(mod(waveXY.x,26.0)/26.0+mod(waveXY.y,52.0)/52.0))*aWaves.y
         +sin(uWavePhase.z+6.28318531*mod(waveXY.y,20.0)/20.0)*0.5*aWaves.y);`);
     };
-    material.customProgramCacheKey=()=>detail?'native-water-detailed-waves-v1':'native-water-flat-v3';
+    material.customProgramCacheKey=()=>detail?'native-water-detailed-waves-reflection-v2':'native-water-flat-reflection-v2';
     return material;
   }
   load(text:string,name:string){
@@ -74,9 +91,13 @@ export class LocalWater {
     this.clear();this.meshes=next;this.surfaces=surfaces;this.name=name;this.counts=next.map(m=>m.userData.polygons);this.levels=new WaterLevelIndex(water.polygons);this.nearest=new NearestWater(water.polygons);this.scene.add(...next);
   }
   /** `timeMs` is CTimer::GetTimeInMS; `camera` is the browser-space camera position (native x = x, y = -z). */
-  update(area:number,source:ImportedLighting['water'],texture?:THREE.Texture,timeMs=0,camera?:{x:number;z:number}){
+  update(area:number,source:ImportedLighting['water'],texture?:THREE.Texture,timeMs=0,camera?:{x:number;y?:number;z:number},minutes=0,environment?:{top:readonly [number,number,number];horizon:readonly [number,number,number];sunColor:readonly [number,number,number]}){
     if(this.material.map!==(texture??null)){for(const material of [this.material,this.detailMaterial]){material.map=texture??null;material.needsUpdate=true;}}
-    this.timeMs=timeMs;if(this.levels)Object.assign(this.levels.waves,{timeMs,waterTimeOffset:this.waterTimeOffset,wavyness:this.wavyness});const phases=waterWavePhases(timeMs,this.waterTimeOffset,this.phases);this.uniforms.uWavePhase.value.set(phases[0],phases[1],phases[2]);this.uniforms.uWavyness.value=this.wavyness;
+    this.timeMs=timeMs;
+    if(camera)this.uniforms.uCameraPosition.value.set(camera.x,camera.y??0,camera.z);
+    this.uniforms.uEnvironmentEnabled.value=environment?1:0;
+    if(environment){this.uniforms.uSkyTop.value.setRGB(...environment.top);this.uniforms.uSkyHorizon.value.setRGB(...environment.horizon);this.uniforms.uSunColor.value.setRGB(...environment.sunColor);const sun=sampleSun(minutes).direction;this.uniforms.uSunDirection.value.set(sun.x,sun.y,sun.z);}
+    if(this.levels)Object.assign(this.levels.waves,{timeMs,waterTimeOffset:this.waterTimeOffset,wavyness:this.wavyness});const phases=waterWavePhases(timeMs,this.waterTimeOffset,this.phases);this.uniforms.uWavePhase.value.set(phases[0],phases[1],phases[2]);this.uniforms.uWavyness.value=this.wavyness;
     for(const [i,mesh]of this.meshes.entries())mesh.visible=!!source&&source.opacity>0&&i===(area===0?0:1)&&mesh.userData.polygons>0;
     if(source)for(const material of [this.material,this.detailMaterial]){material.color.setRGB(...source.color);material.opacity=source.opacity;}
     // Rebuilt only when SetCameraRange's even-rounded box moves (every 2 units of camera travel) or the area changes.

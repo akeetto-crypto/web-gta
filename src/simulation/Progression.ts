@@ -41,6 +41,8 @@ export class Progression {
  savedLocation?:{x:number;y:number;z:number;heading:number;timeMinutes:number;weekDay?:number;area?:number;enexStack?:number[]};private saveTime=0;
  /** Whether stored progress was loaded (cash, weapons, stats or a save point), which New Game would throw away. */
  hadSave=false;
+ /** True when a saved player transform and live movement state was restored. */
+ hasSimulationState=false;
  /** The save's revision this tab last read or wrote; a write bumps it. */
  private revision=0;
  /** The text the next save would write if nothing has changed since the last one. */
@@ -78,6 +80,7 @@ export class Progression {
     ...(Number.isInteger(saved.area)&&saved.area>0&&saved.area<=18?{area:saved.area,enexStack:Array.isArray(saved.enexStack)?saved.enexStack.slice(0,8).filter((i:unknown)=>Number.isInteger(i)&&(i as number)>=0&&(i as number)<400):[]}:{})};
    for(const [key,set] of [['stuntJumpsFound',this.stuntJumpsFound],['stuntJumpsDone',this.stuntJumpsDone]] as const)if(Array.isArray(data[key]))for(const id of data[key].slice(0,256))if(typeof id==='string'&&id.length<=64)set.add(id);
    if(Array.isArray(data.storedCars))this.storedCars.forEach((slot,i)=>{const row=data.storedCars[i];if(Array.isArray(row))for(let k=0;k<STORED_CARS_PER_GARAGE;k++)slot[k]=readStoredCar(row[k])??null;});
+   if(data.simulationState){try{this.sim.restoreSnapshot(data.simulationState);this.hasSimulationState=true;}catch{/* Invalid or older simulation snapshots leave the legacy save path intact. */}}
   }catch{/* Disabled storage or invalid saves leave the playable defaults intact. */}
  }
  /** Share one value with SET/INCREMENT_STAT, natural training, breath/sprint capacity and body movement.
@@ -132,12 +135,21 @@ export class Progression {
   const ok=this.save();if(!ok&&!this.saveFailing)this.onSaveFailed?.(this.conflict?'conflict':'storage');this.saveFailing=!ok;
  }
  /** Whether the save was written: not without storage, not when it would be too long to load, not when the write fails. */
- save(){if(!this.storage)return false;try{const text=JSON.stringify({version:1,money:this.sim.money,selected:this.inventory.selected,fightingStyle:this.inventory.fightingStyle,allowedAttackMoves:this.inventory.allowedAttackMoves,ammo:this.inventory.ammoRows(),owned:[...this.inventory.owned],practice:[...this.inventory.practice],pickups:[...this.pickups],stuntJumpsFound:[...this.stuntJumpsFound],stuntJumpsDone:[...this.stuntJumpsDone],savedLocation:this.savedLocation,drivingSkill:this.drivingSkill,cyclingSkill:this.cyclingSkill,bikeSkill:this.bikeSkill,trainingStats:this.savedTrainingStats(),tags:this.tags,zonesVisited:this.zones.save(),storedCars:this.storedCars,revision:this.revision+1});if(text.length>MAX_SAVE_LENGTH)return false;
+ save(){if(!this.storage)return false;try{const text=JSON.stringify({version:1,money:this.sim.money,selected:this.inventory.selected,fightingStyle:this.inventory.fightingStyle,allowedAttackMoves:this.inventory.allowedAttackMoves,ammo:this.inventory.ammoRows(),owned:[...this.inventory.owned],practice:[...this.inventory.practice],pickups:[...this.pickups],stuntJumpsFound:[...this.stuntJumpsFound],stuntJumpsDone:[...this.stuntJumpsDone],savedLocation:this.savedLocation,drivingSkill:this.drivingSkill,cyclingSkill:this.cyclingSkill,bikeSkill:this.bikeSkill,trainingStats:this.savedTrainingStats(),tags:this.tags,zonesVisited:this.zones.save(),storedCars:this.storedCars,simulationState:this.sim.createSnapshot(),revision:this.revision+1});if(text.length>MAX_SAVE_LENGTH)return false;
   // Nothing changed since the last write: the stored save is already this one.
   if(text===this.lastWritten)return true;
   // Another tab that has saved since this one loaded (a higher revision) is not overwritten with this tab's older state.
   if(storedRevision(this.storage.getItem(KEY))>this.revision){this.conflict=true;return false;}
   this.storage.setItem(KEY,text);this.revision++;this.lastWritten=JSON.stringify({...JSON.parse(text),revision:this.revision+1});return true;}catch{return false;}}
+ /** Save the current game into another slot without changing which slot this session is playing from. */
+ saveToSlot(slot:number){
+  const target=this.storage as (Pick<Storage,'getItem'|'setItem'> & {writeToSlot?<T>(slot:number,write:()=>T):T})|undefined;
+  if(!target?.writeToSlot)return false;
+  const revision=this.revision,lastWritten=this.lastWritten,conflict=this.conflict;
+  try{return target.writeToSlot(slot,()=>{this.revision=storedRevision(this.storage!.getItem(KEY));this.lastWritten=undefined;this.conflict=false;return this.save();});}
+  catch{return false;}
+  finally{this.revision=revision;this.lastWritten=lastWritten;this.conflict=conflict;}
+ }
  /** The front end's New Game: the progress is gone, and nothing more is saved until the page loads the new game. */
  /** Whether the old save is gone; when it could not be cleared the caller starts the new game without reading it. */
  startNewGame(){let cleared=!this.storage;try{this.storage?.setItem(KEY,'');cleared=this.storage?.getItem(KEY)==='';}catch{cleared=false;}this.storage=undefined;return cleared;}
