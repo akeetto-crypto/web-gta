@@ -146,7 +146,7 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
   <main>
     <div class="eyebrow">BROWSER EDITION · CRYENGINE / DIRECT3D 9</div>
     <h1>FAR CRY <span>WEB EDITION</span></h1>
-    <p class="lead">Оригинальная Far Cry запускается прямо в браузере. Игровые файлы обрабатываются локально на устройстве и не загружаются на наш сервер.</p>
+    <p class="lead">Загрузи свою копию Far Cry и запускай её прямо в браузере. Игровые файлы обрабатываются локально на устройстве и не отправляются на сервер.</p>
     <div class="actions">
       <a class="button primary" href="/player/">ЗАПУСТИТЬ ИГРОВОЙ ДВИЖОК</a>
       <a class="button secondary" href="https://bottleship.happydog.games/?game=far-cry-demo" target="_blank" rel="noreferrer">ДЕМО FAR CRY RESEARCH</a>
