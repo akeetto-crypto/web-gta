@@ -43,6 +43,7 @@ import {pedSignalQuad,type ShinyQuad} from './world/nativeShinyTexts';
 import {nativeWeaponMovement} from './weapons/nativeWeaponMovement';
 import {Progression} from './simulation/Progression';
 import {SaveSlotStorage} from './simulation/SaveSlots';
+import {FullSaveStore} from './simulation/FullSaveStore';
 /** A script heading, degrees clockwise from north, as the yaw the browser turns bodies by. */
 const scriptYaw=(degrees:number)=>degrees*Math.PI/180+Math.PI;
 /** SET_CHAR_ROTATION's x and y in degrees as a tilt in radians, none when both are nought. */
@@ -1235,12 +1236,23 @@ async function boot() {
   // SET_RAILTRACK_RESISTANCE_MULT's multiplier on CVehicle::ms_fRailTrackResistance.
   railTrackResistance.multiplier=()=>mission?.runtime.game.railTrackResistanceMultiplier??1;
   let progressStorage:SaveSlotStorage|undefined;try{progressStorage=new SaveSlotStorage(localStorage);}catch{}
+  const fullSaveStore=new FullSaveStore();
+  let pendingExecutionSnapshot:import('./simulation/ScmMission').ScmMissionExecutionSnapshot|undefined;
+  let restoringExecution=false,fullSaveElapsed=0;
+  try{pendingExecutionSnapshot=await fullSaveStore.load(progressStorage?.activeSlot??1);}
+  catch(error){console.warn('Could not read the full game save',error);}
+
   // A New Game whose old save could not be cleared comes back with ?new-game: the old progress is not read, and the
   // flag leaves the address so a later reload loads what the new game has saved since.
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
-  if(progressStorage)hud.bindSaveSlots(progressStorage,slot=>progression.saveToSlot(slot),slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
+  if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
+   if(!progression.saveToSlot(slot)||!mission)return false;
+   const snapshot=mission.createExecutionSnapshot();
+   await fullSaveStore.save(slot,snapshot);
+   return true;
+  },slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
@@ -1264,7 +1276,11 @@ async function boot() {
    sens.oninput=()=>{Object.assign(mouseSettings,parseMouseSettings({...mouseSettings,accel:Number(sens.value)}));applyMouseSettings();saveMouseSettings(mouseSettings);};
    invert.onchange=()=>{mouseSettings.invertY=invert.checked;applyMouseSettings();saveMouseSettings(mouseSettings);};}
   progression.onSaveFailed=reason=>hud.message(reason==='conflict'?'Progress was saved from another tab; this tab no longer saves over it. Reload to continue from it.':'Progress could not be saved: browser storage is full or blocked.',8000);
-  const saveProgress=()=>{progression.save();};window.addEventListener('pagehide',saveProgress);
+  const saveProgress=()=>{
+   progression.save();
+   if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,mission.createExecutionSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
+    catch(error){console.warn('Full save on pagehide skipped',error);}}
+  };window.addEventListener('pagehide',saveProgress);
    const PICKUP_TEXT:Record<string,string>={HO:'Horseshoes',OY:'Oysters',SN:'Snapshots'};
    // Dead armed peds drop their gun for its leftover rounds (one-shot pickups).
    let dropAssets:{load:(weapon:number)=>Promise<{asset?:{model:any;textures:any}}>} | undefined;
@@ -3660,6 +3676,7 @@ async function boot() {
   for(const type of ['pointerdown','keydown','input','change','resize'] as const)window.addEventListener(type,redrawHeld,{capture:true,passive:true});
   canvas.addEventListener('webglcontextrestored',redrawHeld);
   function animate(now: number) {
+  if(restoringExecution){frame=requestAnimationFrame(animate);return;}
     if (!alive) return;
     frame = requestAnimationFrame(animate);
     // Frame pacing: the limiter's 30 a second in play, 10 a second under the menu, or every display frame when off.
@@ -4475,6 +4492,9 @@ async function boot() {
           moveSpeed:v?{x:v.x/50,y:-v.z/50,z:v.y/50}:{x:0,y:0,z:0},collided:car?car.entitiesCollided:bike?bike.entitiesCollided():1,lost:car?car.wrecked||car.drowning||under:bike?bike.wrecked||under:false});
         }
         progression.tick(step);
+  fullSaveElapsed+=step;
+  if(fullSaveElapsed>=10){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,mission.createExecutionSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
+   catch(error){console.warn('Periodic full save skipped',error);}}}
         carEntry.drivingSkill=progression.drivingSkill;
         if(entryExits&&importedScene&&!interiorTransfer){
          const active=entryExits.active;
@@ -6095,7 +6115,7 @@ async function boot() {
               // and stops at the first command this runtime has not ported, which its snapshot reports.
               if(worldZones&&data.script&&!mission){
                const zones=worldZones;
-               void import('./simulation/ScmMission').then(({ScmMission})=>{
+               void import('./simulation/ScmMission').then(async ({ScmMission})=>{
                 mission=new ScmMission(new Uint8Array(data.script),zones,{
                   frontendAudioEvent:event=>sound.frontend(event),
                   retuneRadio:station=>{sound.nativeEngine?.retuneRadio(station);},
@@ -7626,7 +7646,13 @@ async function boot() {
                 if(Array.isArray(data.audioZones))mission.runtime.game.audioZones.load(data.audioZones);
                 if(Array.isArray(data.cullZones)&&!cullZones.attributeZones.length&&!cullZones.tunnelZones.length)cullZones.load(data.cullZones);
                // A failure here would leave the script silent, so it is reported rather than swallowed.
-               }).catch(error=>{console.error('ScmMission failed to start',error);});
+               if(pendingExecutionSnapshot){
+                restoringExecution=true;
+                try{await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;hud.menuMessage('Полное сохранение загружено.');}
+                catch(error){console.error('SCM execution restore failed',error);hud.menuMessage('Не удалось восстановить полный снимок. Загружено обычное состояние игры.');}
+                finally{restoringExecution=false;}
+               }
+               }).catch(error=>{restoringExecution=false;console.error('ScmMission failed to start',error);});
               }
               // CGangWars over the zone gang strengths. CreateAttackWave as iOS has it (0x1001b0b58): two groups, Gang1's and
               // Gang2's (attackWaveComposition), each lined up across its way in from a point of attack on the car paths.
