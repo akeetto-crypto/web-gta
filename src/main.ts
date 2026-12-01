@@ -6231,6 +6231,10 @@ async function boot() {
                   if(low){const hit=sim.world.castRay(new RAPIER.Ray({x:position.x,y:1000,z:-position.y},{x:0,y:-1,z:0}),2000,true,RAPIER.QueryFilterFlags.ONLY_FIXED);y=hit?1000-hit.timeOfImpact:20;}
                   return await pedestrians?.spawnScripted(await pedestrians.scriptPedModel(id),{x:position.x,y,z:-position.y},scriptYaw(0),low,pedType)??undefined;
                  },
+                 resolveScriptPed:async(id,position,heading)=>{
+                  const model=await pedestrians?.scriptPedModel(id)??id;
+                  return pedestrians?.resolveScriptPed(model,{x:position.x,y:position.z,z:-position.y},scriptYaw(heading))??undefined;
+                 },
                  // A ped riding in a car goes where the car goes, so nothing a script says about where it
                  // stands, how it walks or what it looks at reaches it; onFoot answers nothing for one, and
                  // each of those falls away rather than being applied to a ped that is not there.
