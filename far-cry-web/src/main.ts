@@ -102,6 +102,7 @@ async function displayModel(model: Model, label: string) {
   const center = viewer.renderer.toView((b.min[0]!+b.max[0]!)/2,(b.min[1]!+b.max[1]!)/2,(b.min[2]!+b.max[2]!)/2);
   viewer.camera.yaw = Math.PI; viewer.camera.pitch = 0.08; viewer.camera.dist = 0.5;
   viewer.camera.target = [center[0]!, center[1]! + 8, center[2]!];
+  viewer.camera.speed = 4.2;
   setProgress(`Сцена готова · ${count} частей`);
   window.setTimeout(() => progressWrap.classList.add('hidden'), 2500);
 }
