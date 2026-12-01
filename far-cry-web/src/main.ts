@@ -24,6 +24,7 @@ app.innerHTML = `
       <div class="file-list" id="fileList">Игровые файлы не выбраны</div>
       <div class="footnote">Ресурсы остаются в браузере и не отправляются на сервер. Используйте файлы собственной легальной копии игры. На iPhone можно загрузить ZIP-пакет с ресурсами или выбрать файлы вручную; для полной сцены нужны .cry, level.pak и архивы Objects/Textures.</div>
       <div class="engine-info">Используется специализированный WebGL2-рендерер GMV с поддержкой форматов CryEngine 1.</div>
+      <p class="engine-info"><a href="/farcry-capability-check.html">Проверить поддержку WebGPU на iPhone</a> — тест для следующего этапа браузерного порта.</p>
     </section>
   </main>`;
 
