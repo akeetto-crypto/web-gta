@@ -6233,7 +6233,7 @@ async function boot() {
                  },
                  resolveScriptPed:async(id,position,heading)=>{
                   const model=await pedestrians?.scriptPedModel(id)??id;
-                  return pedestrians?.resolveScriptPed(model,{x:position.x,y:position.z,z:-position.y},scriptYaw(heading))??undefined;
+                  return pedestrians?.findRestoredScriptPed(model,{x:position.x,y:position.z,z:-position.y},scriptYaw(heading))??undefined;
                  },
                  // A ped riding in a car goes where the car goes, so nothing a script says about where it
                  // stands, how it walks or what it looks at reaches it; onFoot answers nothing for one, and
