@@ -3,7 +3,10 @@ export type GameLanguage = 'en' | 'ru';
 const STORAGE_KEY = 'web-gta.language.v1';
 const TRANSLATIONS_KEY = 'web-gta.translations.ru.v1';
 let language: GameLanguage = 'en';
-let userTranslations: Record<string, string> = {};
+const BUILTIN_TRANSLATIONS: Record<string, string> = Object.fromEntries(
+  Object.entries(msklCatalog.entries).map(([key, value]) => [normalizeTranslationKey(key), value]),
+);
+let userTranslations: Record<string, string> = { ...BUILTIN_TRANSLATIONS };
 const collected = new Map<string, string>();
 const originalText = new WeakMap<Text, string>();
 
@@ -78,7 +81,7 @@ function loadUserTranslations() {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const entries = Object.entries(parsed as Record<string, unknown>)
         .filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-      userTranslations = Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value]));
+      userTranslations = { ...userTranslations, ...Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value])) };
     }
   } catch { userTranslations = {}; }
 }
@@ -87,8 +90,10 @@ loadUserTranslations();
 export function getGameLanguage(): GameLanguage { return language; }
 
 export function getPreferredGameLanguage(): GameLanguage {
-  try { return localStorage.getItem(STORAGE_KEY) === 'ru' ? 'ru' : 'en'; }
-  catch { return 'en'; }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved === 'en' ? 'en' : 'ru';
+  } catch { return 'ru'; }
 }
 
 export function setGameLanguage(next: GameLanguage, persist = true): GameLanguage {
@@ -128,7 +133,7 @@ export function importRussianTranslations(json: string): number {
     entry[1].length <= 4000);
   if (!entries.length) throw new Error('В файле не найдено переводов с ключами GXT.');
   if (entries.length > 20000) throw new Error('Слишком много строк перевода.');
-  userTranslations = Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value]));
+  userTranslations = { ...BUILTIN_TRANSLATIONS, ...Object.fromEntries(entries.map(([key, value]) => [normalizeTranslationKey(key), value])) };
   try { localStorage.setItem(TRANSLATIONS_KEY, JSON.stringify(userTranslations)); } catch { /* Imported translations remain active for this session. */ }
   return entries.length;
 }
