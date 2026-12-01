@@ -1256,6 +1256,7 @@ async function boot() {
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
   if(freshGame){pendingExecutionSnapshot=undefined;try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear previous full save for New Game',error);}}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
+  if(!progression.hadSave&&pendingExecutionSnapshot){pendingExecutionSnapshot=undefined;void fullSaveStore.remove(progressStorage?.activeSlot??1).catch(error=>console.warn('Could not clear orphaned full save',error));}
   if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
   if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
    if(!mission)return false;
