@@ -1247,6 +1247,7 @@ async function boot() {
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
+  if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
   if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
    if(!progression.saveToSlot(slot)||!mission)return false;
    const snapshot=mission.createExecutionSnapshot();
