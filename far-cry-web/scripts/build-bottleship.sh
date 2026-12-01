@@ -34,8 +34,18 @@ node --input-type=module -e '
 
   const htmlPath = "index.html";
   let html = fs.readFileSync(htmlPath, "utf8");
-  html = html.replace(/<title>[^<]*<\\/title>/i, "<title>Far Cry — Web Edition</title>");
+  html = html.replace("<title>BottleShip</title>", "<title>Far Cry — Web Edition</title>");
+  html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
   fs.writeFileSync(htmlPath, html);
+
+  const manifestPath = "public/manifest.webmanifest";
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  manifest.name = "Far Cry Web Edition";
+  manifest.short_name = "Far Cry";
+  manifest.description = "Play Far Cry in your browser";
+  manifest.start_url = "/player/";
+  manifest.scope = "/player/";
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\\n");
 '
 
 # The upstream public demo bundles are hosted separately by BottleShip.
@@ -48,10 +58,11 @@ bun run build
 rm -rf "${ROOT}/dist"
 mkdir -p "${ROOT}/dist/player"
 cp -R dist/. "${ROOT}/dist/player/"
-# BottleShip fetches these deployment-level JSON files from the origin root.
-cp "${ROOT}/dist/player/games-catalog.json" "${ROOT}/dist/games-catalog.json"
-if [ -f "${ROOT}/dist/player/deployment.json" ]; then
-  cp "${ROOT}/dist/player/deployment.json" "${ROOT}/dist/deployment.json"
+# BottleShip deliberately uses origin-root URLs for BIOS, WASM kernels, fonts and
+# the deployment/catalog JSON. Copy public assets to the origin root as well as /player.
+cp -R public/. "${ROOT}/dist/"
+if [ -f public/deployment.json ]; then
+  cp public/deployment.json "${ROOT}/dist/deployment.json"
 fi
 
 cat > "${ROOT}/dist/index.html" <<'HTML'
