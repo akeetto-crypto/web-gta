@@ -6935,6 +6935,10 @@ async function boot() {
                   if(!fleet||typeof model!=='number')return undefined;
                   return await fleet.spawnScriptVehicle(model,{x:position.x,y:position.z,z:-position.y},scriptCarRotation(heading),componentsToUse).catch(()=>undefined);
                  },
+                 resolveScriptVehicle:async(model,position,heading)=>{
+                  if(!fleet||typeof model!=='number')return undefined;
+                  return fleet.resolveScriptVehicle(model,{x:position.x,y:position.z,z:-position.y},scriptCarRotation(heading));
+                 },
                  // The script's (x, y, z) is the renderer's (x, z, -y), the player's feet on z. In a car, the car goes with
                  // him, its centre of mass GetDistanceFromCentreOfMassToBaseOfModel above the point.
                  setPlayerAmmo:(weapon,ammo)=>{weapons.inventory.setTotalAmmo(weapon,ammo);},
