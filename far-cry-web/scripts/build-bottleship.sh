@@ -172,4 +172,13 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
 </html>
 HTML
 
+# Cloudflare Pages requires this file in the final output directory.
+# These headers are essential for SharedArrayBuffer and the BottleShip runtime.
+cat > "${ROOT}/dist/_headers" <<'HEADERS'
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+HEADERS
+
+echo "[far-cry-web] Cloudflare Pages headers written to ${ROOT}/dist/_headers"
 echo "[far-cry-web] BottleShip player and Far Cry landing page built into ${ROOT}/dist"
