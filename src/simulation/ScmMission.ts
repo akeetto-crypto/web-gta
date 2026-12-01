@@ -35,6 +35,7 @@ import {globalSoundLevel,type SoundQuietEvent} from '../ped/nativeSoundEvents';
 import {RANDOM_SAMPLE_MAX} from '../engine/nativeRandomRange';
 import {findZone,worldZoneAt,type WorldZones} from '../assets/worldZones';
 import {ScmVehiclePool,type ScmVehiclePoolSnapshot} from './ScmVehiclePool';
+import {WorldCar,type WorldCarSnapshot} from './WorldCar';
 import {ScmPedPool,type ScmPedProofs,type ScmPedPoolSnapshot} from './ScmPedPool';
 import {NativePedGroup,LEADER_MEM_ID} from '../ped/nativePedGroup';
 import {findClosestStraightRoad,findNodeCoorsForScript,findNodeCoorsForScriptBetween,findNodeOrientationForCarPlacement,findNthNodeClosestToCoors} from './nativeScriptCarNodes';
@@ -3250,6 +3251,8 @@ export class ScmMission {
    headingOf:car=>this.world.scriptVehicleHeading(car),
    aliveOf:car=>this.world.scriptVehicleAlive(car),
    remove:car=>{this.world.removeScriptVehicle(car);},
+   snapshot:car=>car instanceof WorldCar?car.createSnapshot():undefined,
+   restore:(car,state)=>{if(car instanceof WorldCar)car.restoreSnapshot(state as WorldCarSnapshot);},
   },SCRIPT_VEHICLE_FIRST_HANDLE);
   this.adapterRef=adapter;
   const {runtime,header}=ScmRuntime.load(script,adapter,this.random);
