@@ -296,7 +296,7 @@ export class ScmPedPool<Ped>{
    requireAsset(Number.isInteger(s.pedType)&&[s.position?.x,s.position?.y,s.position?.z,s.heading,s.health,s.maxHealth].every(Number.isFinite),'Invalid script ped state.');
    requireAsset(typeof s.dead==='boolean'&&(s.model===undefined||typeof s.model==='string'||typeof s.model==='number'),'Invalid script ped flags or model.');
    if(s.armour!==undefined)requireAsset(Number.isFinite(s.armour),'Invalid script ped armour.');
-   if(s.ride)requireAsset(Number.isInteger(s.ride.vehicle)&&Number.isInteger(s.ride.seat)||s.ride.seat==='driver','Invalid script ped vehicle reference.');
+   if(s.ride){requireAsset(Number.isInteger(s.ride.vehicle)&&s.ride.vehicle>0&&(s.ride.seat==='driver'||Number.isInteger(s.ride.seat)),'Invalid script ped vehicle reference.');if(s.ride.offset)requireAsset([s.ride.offset.x,s.ride.offset.y,s.ride.offset.z].every(Number.isFinite),'Invalid script ped attachment offset.');}
    seen.add(ped.handle);
   }
   requireAsset(snapshot.pool.records.every(record=>seen.has(record.handle)),'Script ped snapshot does not match its handle table.');
