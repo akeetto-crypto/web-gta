@@ -1,6 +1,3 @@
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import {nativeDayNightBalance} from '../world/nativeDayNight';
 import {withHiddenVehicle} from './vehicleRenderOwnership';
 import {nativeBumperGround} from './nativeBumperGround';
@@ -22,25 +19,8 @@ import {FirstPersonZoom,firstPersonAlphaRange,firstPersonSourceOffset,isRocketMo
 import {MOUSE_ACCEL_DEFAULT} from '../input/mouseSettings';
 import {AIM_ASSIST_SETTLE as LOOK_SETTLE,aimAssistTurn} from '../input/aimAssist';
 
-const GRAPHICS_GRADE = {
-  uniforms: { tDiffuse: { value: null }, saturation: { value: 1.07 }, contrast: { value: 1.035 }, warmth: { value: 0.018 }, vignette: { value: 0.12 } },
-  vertexShader: `varying vec2 vUv;
-    void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float saturation; uniform float contrast; uniform float warmth; uniform float vignette; varying vec2 vUv;
-    void main(){vec4 c=texture2D(tDiffuse,vUv); vec3 rgb=c.rgb;
-      float l=dot(rgb,vec3(0.299,0.587,0.114)); rgb=mix(vec3(l),rgb,saturation);
-      rgb=(rgb-0.5)*contrast+0.5; rgb.r+=warmth; rgb.b-=warmth*0.55;
-      float edge=dot(vUv-0.5,vUv-0.5)*2.0; rgb*=1.0-vignette*edge;
-      gl_FragColor=vec4(rgb,c.a);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`
-};
-
 export class GameRenderer {
   readonly renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer;
-  private gradePass: ShaderPass;
   // The scene root never moves. With auto-update off it no longer forces every world matrix in the
   // tree to be recomputed each frame; moving objects still update their own subtrees.
   readonly scene = (() => { const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; return scene; })();
@@ -165,10 +145,6 @@ export class GameRenderer {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.gradePass = new ShaderPass(GRAPHICS_GRADE);
-    this.composer.addPass(this.gradePass);
     this.lighting = new WorldLighting(this.scene);
     this.lighting.sunObstructed=(sun,camera)=>this.sim.sunObstructed(sun,camera);
     this.scene.add(this.nativeShadow.draw.mesh);
@@ -193,7 +169,7 @@ export class GameRenderer {
   private readonly drawSize = new THREE.Vector2();
   resize() {
     const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight);
-    this.renderer.setSize(w, h, false); this.composer.setSize(w, h); applyWindowedCameraProjection(this.camera,w,h,this.sourceFov);
+    this.renderer.setSize(w, h, false); applyWindowedCameraProjection(this.camera,w,h,this.sourceFov);
   }
   /** SET_CHAR_VISIBLE off on the player. */
   scriptPlayerHidden = false;
@@ -340,7 +316,7 @@ export class GameRenderer {
     // Forward MODE_1STPERSON culls the player's vehicle in SetupEntityVisibility.
     // Seated bodies belong to that vehicle draw; keep their pose updates above.
     const hiddenVehicle=!this.fixedCamera&&this.bumperView&&this.glance==='none'?this.bumper?.vehicle:undefined;
-    const draw=()=>this.composer.render();
+    const draw=()=>this.renderer.render(this.scene,this.camera);
     if(hiddenVehicle)withHiddenVehicle(hiddenVehicle,draw);else draw();
     this.afterRender?.();retainPrograms(this.renderer);lap('render');this.profile.frames++;
   }
@@ -359,6 +335,6 @@ export class GameRenderer {
       }
     });
     geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose());
-    this.composer.dispose(); this.renderer.dispose();
+    this.renderer.dispose();
   }
 }
