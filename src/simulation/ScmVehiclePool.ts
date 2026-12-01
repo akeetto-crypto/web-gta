@@ -22,6 +22,11 @@ export interface ScmVehiclePoolHost<Car>{
 interface ScriptCar<Car>{model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean;
  /** For a move made before the car was built: how far its own model lifts it off the point, known on arrival. */
  lift?:(car:Car)=>number}
+/** Script-visible car state plus its stable SCM handle table; live physics bodies are recreated by the host. */
+export interface ScmVehiclePoolSnapshot {
+ version:1;pool:import('./ScmEntityPool').ScmEntityPoolSnapshot;
+ cars:{handle:number;model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean}[];
+}
 export class ScmVehiclePool<Car>{
  private readonly pool:ScmEntityPool<Car>;
  private readonly said=new Map<number,ScriptCar<Car>>();
@@ -96,4 +101,31 @@ export class ScmVehiclePool<Car>{
  /** MARK_CAR_AS_NO_LONGER_NEEDED: the car stays in the world for the streamer to reclaim, and the script stops
   * being able to address it. */
  markNoLongerNeeded(handle:number){this.pool.markNoLongerNeeded(handle);this.said.delete(handle);}
+ /** Save script-owned car handles and their last script-authored transforms. */
+ createSnapshot():ScmVehiclePoolSnapshot{
+  const pool=this.pool.createSnapshot();
+  const cars=[...this.said].map(([handle,s])=>({handle,model:s.model,position:{...s.position},heading:s.heading,moved:s.moved}));
+  requireAsset(cars.length===pool.records.length&&pool.records.every(r=>cars.some(car=>car.handle===r.handle)),'Script car handle table is inconsistent.');
+  return {version:1,pool,cars};
+ }
+ /** Recreate cars after their referenced world assets and vehicle host are ready. */
+ async restoreSnapshot(snapshot:ScmVehiclePoolSnapshot){
+  requireAsset(snapshot.version===1&&snapshot.cars.length===snapshot.pool.records.length,'Invalid script car snapshot.');
+  const seen=new Set<number>();
+  for(const car of snapshot.cars){
+   requireAsset(Number.isInteger(car.handle)&&car.handle>0&&!seen.has(car.handle),'Invalid or duplicate script car handle.');
+   requireAsset([car.position?.x,car.position?.y,car.position?.z,car.heading].every(Number.isFinite),'Invalid script car transform.');
+   requireAsset(typeof car.model==='string'||typeof car.model==='number','Invalid script car model.');
+   seen.add(car.handle);
+  }
+  requireAsset(snapshot.pool.records.every(record=>seen.has(record.handle)),'Script car snapshot does not match its handle table.');
+  for(const car of snapshot.cars)this.said.set(car.handle,{model:car.model,position:{...car.position},heading:car.heading,moved:car.moved});
+  await this.pool.restoreSnapshot(snapshot.pool,async handle=>{
+   const saved=this.word(handle);
+   const entity=await this.host.spawn(saved.model,{...saved.position},saved.heading);
+   if(entity&&saved.moved)this.host.place(entity,{...saved.position},saved.heading);
+   return entity;
+  });
+ }
+
 }
