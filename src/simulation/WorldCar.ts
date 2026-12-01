@@ -99,6 +99,8 @@ export interface WorldCarSnapshot {
   overrideLights:number;dirtLevel:number;alpha:number;trafficOrigin:boolean;gang?:number};
  autopilot?:TrafficControls;autopilotFields?:WorldCar['autopilotFields'];recordingSlot:number;
  recordingControls?:{steerAngle:number;gas:number;brake:number;handbrake:boolean};
+ colors?:number[][];colourIndices?:[number,number,number,number];colourVariation?:number;
+ controls:{accelerate:number;brake:number;handbrake:boolean;engineOn:boolean;automaticallyHandbrake:boolean;steeringAxis:number};
  movingComponent:{angle:number;previous:number};cementDrumPhase:number;
 }
 
@@ -1727,6 +1729,8 @@ export class WorldCar {
    autopilot:this.autopilot?{...this.autopilot,native:this.autopilot.native?{...this.autopilot.native}:undefined}:undefined,
    autopilotFields:this.autopilotFields?{...this.autopilotFields}:undefined,recordingSlot:this.recordingSlot,
    recordingControls:this.recordingControls?{...this.recordingControls}:undefined,
+   colors:this.assets.colors?.map(row=>[...row]),colourIndices:this.assets.colourIndices?[...this.assets.colourIndices]:undefined,colourVariation:this.assets.colourVariation,
+   controls:{accelerate:this.input.pedals.accelerate,brake:this.input.pedals.brake,handbrake:this.input.pedals.handbrake,engineOn:this.input.pedals.engineOn,automaticallyHandbrake:this.input.pedals.automaticallyHandbrake,steeringAxis:this.input.steering.steeringAxis},
    movingComponent:{angle:this.movingComponent.angle,previous:this.movingComponent.previous},cementDrumPhase:this.cementDrumPhase};
  }
  /** Apply a snapshot to a newly constructed vehicle of the same model, after its model assets and collision are ready. */
@@ -1783,6 +1787,12 @@ export class WorldCar {
   this.alpha=snapshot.flags.alpha;this.autopilot=snapshot.autopilot?{...snapshot.autopilot}:undefined;
   this.autopilotFields=snapshot.autopilotFields?{...snapshot.autopilotFields}:undefined;this.recordingSlot=snapshot.recordingSlot;
   this.recordingControls=snapshot.recordingControls?{...snapshot.recordingControls}:undefined;
+  if(snapshot.colors){requireAsset(snapshot.colors.length===4&&snapshot.colors.every(row=>row.length===3&&row.every(Number.isFinite)),'Invalid vehicle paint colors.');this.assets.colors=snapshot.colors as unknown as typeof this.assets.colors;this.car.setColors(this.assets.colors);}
+  if(snapshot.colourIndices)this.assets.colourIndices=[...snapshot.colourIndices];if(snapshot.colourVariation!==undefined)this.assets.colourVariation=snapshot.colourVariation;
+  requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
+   [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
+  this.input.pedals.accelerate=snapshot.controls.accelerate;this.input.pedals.brake=snapshot.controls.brake;this.input.pedals.handbrake=snapshot.controls.handbrake;
+  this.input.pedals.engineOn=snapshot.controls.engineOn;this.input.pedals.automaticallyHandbrake=snapshot.controls.automaticallyHandbrake;this.input.steering.steeringAxis=snapshot.controls.steeringAxis;
   this.movingComponent.angle=snapshot.movingComponent.angle;this.movingComponent.previous=snapshot.movingComponent.previous;
   this.cementDrumPhase=snapshot.cementDrumPhase;this.visiblyDamaged=snapshot.damageState.panels.some(s=>s!==0)||snapshot.damageState.doors.some(s=>s===2||s===3);
   this.visual={};this.refreshVisuals(true);this.car.setScorched(this.wrecked);
