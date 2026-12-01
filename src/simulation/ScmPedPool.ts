@@ -288,7 +288,7 @@ export class ScmPedPool<Ped>{
     saved.health=this.host.healthOf(entity);saved.dead=saved.health<=0;
     saved.armour=this.host.armourOf?.(entity)??saved.armour;
     if(!saved.ride){saved.position={...this.host.positionOf(entity)};saved.heading=this.host.headingOf(entity);}
-    if(this.host.carried)saved.carried=clone(this.host.carried(entity));
+    if(this.host.carried){const carried=this.host.carried(entity);if(carried!==undefined)saved.carried=clone(carried);}
    }
    return {handle,state:saved};
   });
