@@ -12,6 +12,18 @@ export const MISSION_LOCAL_COUNT=1024;
 const TIMER_A=32,TIMER_B=33;
 
 interface Slot {id:number;thread:ScmThread;timers:DataView;retired?:boolean;next?:Slot;previous?:Slot}
+
+/** JSON-safe state for the SCM scheduler. This is separate from ScmGameState and the world snapshot. */
+export interface ScmRuntimeThreadSnapshot {
+ id:number;ip:number;base:number;name:string;condition:boolean;logical:number;wakeTime:number;terminated:boolean;
+ sceneSkipIp?:number;isExternal:boolean;externalType:number;usesMissionCleanup:boolean;thisMustBeTheOnlyMissionRunning:boolean;
+ deathArrestEnabled:boolean;doneDeathArrest:boolean;isTextBlockOverride:boolean;stack:number[];
+ locals:number[];timers:number[];usesMissionLocals:boolean;spaceBytes?:number[];streamedIndex?:number;
+}
+export interface ScmRuntimeSnapshot {
+ version:1;clockMs:number;scriptSpace:number[];missionLocals:number[];threads:ScmRuntimeThreadSnapshot[];
+ streamedScripts:{filename:string;users:number;indexUsedByScriptFile:number;sizeInBytes:number;memory?:number[]}[];
+}
 /** MAIN.SCM bytes plus MultiScriptArray offsets and the exclusive-mission count. */
 export interface ScmMissionSource {file:Uint8Array;offsets:readonly number[];exclusiveMissions:number;objectNames?:readonly string[]}
 
@@ -48,6 +60,68 @@ export class ScmRuntime {
  /** Any other failure inside one thread's command (a handle naming nothing, say). With a host listening, that thread
   * alone is retired, as for an unsupported command, instead of the whole runtime stopping. */
  onThreadError?:(error:unknown,thread:ScmThread)=>void;
+ /** Capture the scheduler at a frame boundary. World entities and ScmGameState are separate snapshot layers. */
+ createSnapshot():ScmRuntimeSnapshot{
+  requireAsset(!this.processing,'Cannot snapshot SCM while its scheduler is processing.');
+  const bytes=(view:ArrayBufferView)=>Array.from(new Uint8Array(view.buffer,view.byteOffset,view.byteLength));
+  const threads:ScmRuntimeThreadSnapshot[]=[];
+  for(let slot=this.head;slot;slot=slot.next){
+   const thread=slot.thread,streamedIndex=thread.isExternal?this.game.streamedScripts.indexOfMemory(thread.scriptSpace):-1;
+   threads.push({id:slot.id,ip:thread.ip,base:thread.base,name:thread.name,condition:thread.condition,logical:thread.logical,
+    wakeTime:thread.wakeTime,terminated:thread.terminated,...(thread.sceneSkipIp===undefined?{}:{sceneSkipIp:thread.sceneSkipIp}),
+    isExternal:thread.isExternal,externalType:thread.externalType,usesMissionCleanup:thread.usesMissionCleanup,
+    thisMustBeTheOnlyMissionRunning:thread.thisMustBeTheOnlyMissionRunning,deathArrestEnabled:thread.deathArrestEnabled,
+    doneDeathArrest:thread.doneDeathArrest,isTextBlockOverride:thread.isTextBlockOverride,stack:[...thread.stack],
+    locals:bytes(thread.locals),timers:bytes(slot.timers),usesMissionLocals:thread.locals===this.missionLocals,
+    ...(thread.scriptSpace===this.scriptSpace?{}:{spaceBytes:bytes(thread.scriptSpace)}),
+    ...(streamedIndex<0?{}:{streamedIndex})});
+  }
+  const streamedScripts=this.game.streamedScripts.registered.map(slot=>({filename:slot.filename,users:slot.users,
+   indexUsedByScriptFile:slot.indexUsedByScriptFile,sizeInBytes:slot.sizeInBytes,...(slot.memory?{memory:bytes(slot.memory)}:{})}));
+  return {version:1,clockMs:this.clockMs,scriptSpace:bytes(this.scriptSpace),missionLocals:bytes(this.missionLocals),threads,streamedScripts};
+ }
+ /** Restore into a freshly constructed runtime whose world adapters and script registry are already initialized. */
+ restoreSnapshot(snapshot:ScmRuntimeSnapshot){
+  requireAsset(!this.processing&&!this.head,'SCM snapshot restore requires an idle runtime.');
+  requireAsset(snapshot.version===1,'Unsupported SCM snapshot version.');
+  requireAsset(snapshot.scriptSpace.length===this.scriptSpace.length,'SCM script-space size mismatch.');
+  requireAsset(snapshot.missionLocals.length===this.missionLocals.byteLength,'SCM mission-local size mismatch.');
+  requireAsset(snapshot.threads.length<=96,'SCM snapshot exceeds the native script pool.');
+  const write=(view:ArrayBufferView,data:number[],label:string)=>{
+   requireAsset(data.length===view.byteLength&&data.every(x=>Number.isInteger(x)&&x>=0&&x<=255),`Invalid ${label} bytes.`);
+   new Uint8Array(view.buffer,view.byteOffset,view.byteLength).set(data);
+  };
+  requireAsset(snapshot.streamedScripts.length===this.game.streamedScripts.count,'SCM streamed-script registry mismatch.');
+  snapshot.streamedScripts.forEach((saved,index)=>{
+   const slot=this.game.streamedScripts.at(index);
+   requireAsset(slot.filename.toLowerCase()===saved.filename.toLowerCase(),'SCM streamed-script filename mismatch.');
+   slot.users=saved.users;
+   if(saved.memory)this.game.streamedScripts.loadStreamedScript(index,new Uint8Array(saved.memory));
+   else this.game.streamedScripts.removeFromMemory(index);
+  });
+  write(this.scriptSpace,snapshot.scriptSpace,'script space');
+  write(this.missionLocals,snapshot.missionLocals,'mission locals');
+  this.clockMs=snapshot.clockMs>>>0;
+  // start() prepends; reverse construction recreates the exact active-list order.
+  for(const saved of [...snapshot.threads].reverse()){
+   const space=saved.streamedIndex===undefined?(saved.spaceBytes?new Uint8Array(saved.spaceBytes):this.scriptSpace):this.game.streamedScripts.at(saved.streamedIndex).memory;
+   requireAsset(space,'SCM snapshot references a streamed script that is not resident.');
+   const started=this.start(saved.ip,[],{base:saved.base,mission:saved.usesMissionLocals,space});
+   const thread=started.thread,slot=this.head!;
+   requireAsset(Number.isInteger(saved.id)&&saved.id>=0&&saved.id<96,'Invalid SCM script slot id.');
+   slot.id=saved.id;
+   thread.name=saved.name;thread.condition=saved.condition;thread.logical=saved.logical;thread.wakeTime=saved.wakeTime>>>0;
+   thread.terminated=saved.terminated;thread.sceneSkipIp=saved.sceneSkipIp;thread.isExternal=saved.isExternal;thread.externalType=saved.externalType;
+   thread.usesMissionCleanup=saved.usesMissionCleanup;thread.thisMustBeTheOnlyMissionRunning=saved.thisMustBeTheOnlyMissionRunning;
+   thread.deathArrestEnabled=saved.deathArrestEnabled;thread.doneDeathArrest=saved.doneDeathArrest;thread.isTextBlockOverride=saved.isTextBlockOverride;
+   thread.stack.push(...saved.stack);
+   write(thread.locals,saved.locals,'thread locals');write(slot.timers,saved.timers,'thread timers');
+  }
+  const used=new Set(snapshot.threads.map(t=>t.id));
+  requireAsset(used.size===snapshot.threads.length,'Duplicate SCM script slot id.');
+  this.idle.splice(0,this.idle.length,...Array.from({length:96},(_,i)=>95-i).filter(id=>!used.has(id)));
+  this.game.alreadyRunningAMissionScript=snapshot.threads.some(t=>t.thisMustBeTheOnlyMissionRunning);
+ }
  get active(){const list:{id:number;thread:ScmThread}[]=[];for(let s=this.head;s;s=s.next)list.push({id:s.id,thread:s.thread});return list;}
  /** The name of CTheScripts::pActiveScripts' head, the most recently started thread still running (StartNewScript
   * prepends). iOS SCRIPT_NAME lowercases the label, so the iOS build's name checks are case-blind here. */
