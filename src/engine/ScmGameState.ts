@@ -214,7 +214,109 @@ export class ScmClock {
 /** CWanted::SetMaximumWantedLevel (0x561E70) chaos table. */
 const MAXIMUM_CHAOS=[0,115,365,875,1800,3500,6900];
 
+
+/** JSON-safe graph node used for mutable SCM subsystem state. Host callbacks and live world objects are intentionally omitted. */
+export type ScmGameStateValue =
+ | null | boolean | number | string
+ | {type:'undefined'}
+ | {type:'array';items:ScmGameStateValue[]}
+ | {type:'object';entries:[string,ScmGameStateValue][]}
+ | {type:'map';entries:[ScmGameStateValue,ScmGameStateValue][]}
+ | {type:'set';items:ScmGameStateValue[]}
+ | {type:'typed';constructor:string;values:number[]}
+ | {type:'bytes';values:number[]};
+export interface ScmGameStateSnapshot {version:1;state:ScmGameStateValue}
+const OMIT_SNAPSHOT_KEYS=new Set(['objects','streamedScripts','carRecordingVehicles','player','world','scene','body','collider','controller','view','actor','source','stream','audio']);
+function encodeScmState(value:unknown,path:WeakSet<object>):ScmGameStateValue{
+ if(value===undefined)return {type:'undefined'};
+ if(value===null||typeof value==='boolean'||typeof value==='string')return value;
+ if(typeof value==='number')return Number.isFinite(value)?value:{type:'object',entries:[['$number',String(value)]]};
+ if(typeof value==='function'||typeof value==='symbol')return {type:'undefined'};
+ if(typeof value==='bigint')return String(value);
+ if(typeof value!=='object')return {type:'undefined'};
+ const object=value as object;
+ if(path.has(object))throw new Error('SCM game-state snapshot contains a circular reference.');
+ path.add(object);
+ try{
+  if(ArrayBuffer.isView(value)){
+   if(value instanceof DataView)return {type:'bytes',values:Array.from(new Uint8Array(value.buffer,value.byteOffset,value.byteLength))};
+   return {type:'typed',constructor:value.constructor.name,values:Array.from(value as unknown as ArrayLike<number>)};
+  }
+  if(value instanceof ArrayBuffer)return {type:'bytes',values:Array.from(new Uint8Array(value))};
+  if(value instanceof Map)return {type:'map',entries:[...value].map(([k,v])=>[encodeScmState(k,path),encodeScmState(v,path)])};
+  if(value instanceof Set)return {type:'set',items:[...value].map(v=>encodeScmState(v,path))};
+  if(Array.isArray(value))return {type:'array',items:value.map(v=>encodeScmState(v,path))};
+  const entries:[string,ScmGameStateValue][]=[];
+  for(const key of Object.keys(value)){
+   if(OMIT_SNAPSHOT_KEYS.has(key))continue;
+   const child=(value as Record<string,unknown>)[key];
+   if(typeof child==='function'||typeof child==='symbol')continue;
+   entries.push([key,encodeScmState(child,path)]);
+  }
+  return {type:'object',entries};
+ }finally{path.delete(object);}
+}
+function decodeScmState(current:unknown,node:ScmGameStateValue):unknown{
+ if(node===null||typeof node!=='object')return node;
+ if(!('type' in node))return node;
+ switch(node.type){
+  case 'undefined':return undefined;
+  case 'array':{
+   const out=Array.isArray(current)?current:[];out.length=node.items.length;
+   for(let i=0;i<node.items.length;i++)out[i]=decodeScmState(out[i],node.items[i]);
+   return out;
+  }
+  case 'object':{
+   const out=current&&typeof current==='object'&&!Array.isArray(current)?current as Record<string,unknown>:{};
+   for(const [key,value] of node.entries)out[key]=decodeScmState(out[key],value);
+   return out;
+  }
+  case 'map':{
+   const out=current instanceof Map?current:new Map();out.clear();
+   for(const [key,value] of node.entries)out.set(decodeScmState(undefined,key),decodeScmState(undefined,value));
+   return out;
+  }
+  case 'set':{
+   const out=current instanceof Set?current:new Set();out.clear();
+   for(const value of node.items)out.add(decodeScmState(undefined,value));
+   return out;
+  }
+  case 'bytes':{
+   const bytes=Uint8Array.from(node.values);
+   if(current instanceof ArrayBuffer&&current.byteLength===bytes.byteLength){new Uint8Array(current).set(bytes);return current;}
+   return bytes.buffer;
+  }
+  case 'typed':{
+   const existing=current as {set?:(values:ArrayLike<number>)=>void;length?:number;constructor?:{name:string}}|undefined;
+   if(existing&&existing.constructor?.name===node.constructor&&existing.length===node.values.length&&typeof existing.set==='function'){existing.set(node.values);return existing;}
+   switch(node.constructor){
+    case 'Float32Array':return Float32Array.from(node.values);
+    case 'Float64Array':return Float64Array.from(node.values);
+    case 'Int32Array':return Int32Array.from(node.values);
+    case 'Uint32Array':return Uint32Array.from(node.values);
+    case 'Int16Array':return Int16Array.from(node.values);
+    case 'Uint16Array':return Uint16Array.from(node.values);
+    case 'Int8Array':return Int8Array.from(node.values);
+    case 'Uint8Array':return Uint8Array.from(node.values);
+    case 'Uint8ClampedArray':return Uint8ClampedArray.from(node.values);
+    default:throw new Error(`Unsupported SCM typed-array snapshot: ${node.constructor}`);
+   }
+  }
+ }
+}
+
 export class ScmGameState {
+ /** Snapshot mutable SCM subsystems while keeping live host adapters and the separately saved object/script pools attached. */
+ createSnapshot():ScmGameStateSnapshot{
+  return {version:1,state:encodeScmState(this,new WeakSet())};
+ }
+ /** Restore into the existing subsystem instances so their prototype methods and host callbacks remain intact. */
+ restoreSnapshot(snapshot:ScmGameStateSnapshot){
+  requireAsset(snapshot.version===1&&snapshot.state!==null&&typeof snapshot.state==='object'&&'type' in snapshot.state&&snapshot.state.type==='object',
+   'Invalid SCM game-state snapshot.');
+  decodeScmState(this,snapshot.state);
+ }
+
  readonly stats=new ScmStats();
  /** CPlayerInfo's two-wheel, wheelie and stoppie counters, which the host runs each frame (CPlayerInfo::Process). */
  readonly wheelStats=new NativePlayerWheelStats((stat,value)=>this.stats.setNewRecord(stat,value));
