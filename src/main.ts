@@ -1238,7 +1238,7 @@ async function boot() {
   let progressStorage:SaveSlotStorage|undefined;try{progressStorage=new SaveSlotStorage(localStorage);}catch{}
   const fullSaveStore=new FullSaveStore();
   let pendingExecutionSnapshot:import('./simulation/ScmMission').ScmMissionExecutionSnapshot|undefined;
-  let restoringExecution=false,fullSaveElapsed=0;
+  let restoringExecution=false,restoredExecutionSnapshot=false,fullSaveElapsed=0;
   try{pendingExecutionSnapshot=await fullSaveStore.load(progressStorage?.activeSlot??1);}
   catch(error){console.warn('Could not read the full game save',error);}
 
@@ -3307,7 +3307,7 @@ async function boot() {
       // A new game opens on MAIN's DO_FADE 0 0, but the script is only built once the world is there, a few seconds
       // after the button: until then the screen is held black, so Grove Street and the HUD do not flash up before the
       // opening's title card. Loading a save point (which skips INTRO) fades straight in.
-      if (!progression.savedLocation && !mission) { openingHoldAt = performance.now(); cameraFade.alpha = 255; cameraFade.value = 255; cameraFade.fading = false; hud.fade(true, 0); }
+      if (!progression.savedLocation && !pendingExecutionSnapshot && !mission) { openingHoldAt = performance.now(); cameraFade.alpha = 255; cameraFade.value = 255; cameraFade.fading = false; hud.fade(true, 0); }
       if (!progression.savedLocation && STARTING_LOADOUT) { grantStartingLoadout(weapons.inventory, sim.player, mission?.runtime.game.playerInfo.maxArmour ?? 100); progression.save(); }
     }
     paused = false; sound.setPlaying(true); last = performance.now(); clock.reset(); input.clear(); hud.setMenu(false); hud.menuMessage(''); canvas.focus();
@@ -4977,7 +4977,7 @@ async function boot() {
         if(!mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){cameraFade.fade(1000,1,gameTimeMs);hud.fade(false,1000);}
         openingHoldAt=undefined;
       }
-      if(!introSkipped&&progression.savedLocation&&mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){
+      if(!introSkipped&&!restoredExecutionSnapshot&&progression.savedLocation&&mission.runtime.active.some(slot=>slot.thread.base>0&&slot.thread.name==='INTRO')){
         introSkipped=true;const runtime=mission.runtime;
         for(const slot of [...runtime.active])if(slot.thread.base>0)runtime.terminateAllWithName(slot.thread.name);
         runtime.game.alreadyRunningAMissionScript=false;runtime.game.displayAreaName=true;
@@ -4987,7 +4987,7 @@ async function boot() {
         if(runtime.game.onAMissionFlag)new DataView(runtime.scriptSpace.buffer,runtime.scriptSpace.byteOffset,runtime.scriptSpace.byteLength).setUint32(runtime.game.onAMissionFlag,0,true);
         // A 0 ms fade-in never finishes in CCamera::ProcessFade, so the shortest that does.
         runtime.world?.fade(1,1,performance.now());
-        restoreSavedLocation(progression.savedLocation,!savedTransfer&&!progression.savedLocation.area);
+        restoreSavedLocation(progression.savedLocation,!savedTransfer&&!progression.savedLocation.area&&!progression.hasSimulationState);
       }
       if(clock.hours!==set[0]||clock.minutes!==set[1]||clock.seconds!==set[2]||clock.currentDay!==set[3]){sim.timeMinutes=clock.hours*60+clock.minutes+clock.seconds/60;sim.weekDay=clock.currentDay;}
     }
@@ -5556,7 +5556,7 @@ async function boot() {
    * area (the game clock is suspended meanwhile), then the teleport. */
   /** The last save point's clock and, with `place`, where the player stood and faced there. */
   function restoreSavedLocation(saved:NonNullable<typeof progression.savedLocation>,place:boolean){
-    sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;
+    if(!progression.hasSimulationState){sim.timeMinutes=saved.timeMinutes;if(saved.weekDay)sim.weekDay=saved.weekDay;}
     if(!place)return;
     const position={x:saved.x,y:saved.z,z:-saved.y};
     sim.flushPlayerTasks();sim.player.position={...position};sim.player.previous={...position};sim.player.heading=saved.heading;
@@ -7648,7 +7648,7 @@ async function boot() {
                // A failure here would leave the script silent, so it is reported rather than swallowed.
                if(pendingExecutionSnapshot){
                 restoringExecution=true;
-                try{await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;hud.menuMessage('Полное сохранение загружено.');}
+                try{await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
                 catch(error){console.error('SCM execution restore failed',error);hud.menuMessage('Не удалось восстановить полный снимок. Загружено обычное состояние игры.');}
                 finally{restoringExecution=false;}
                }
