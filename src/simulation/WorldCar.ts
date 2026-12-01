@@ -86,7 +86,7 @@ type V3={x:number;y:number;z:number};
 export interface WorldCarSnapshot {
  version:1;modelId:number;
  body:{translation:V3;rotation:{x:number;y:number;z:number;w:number};linearVelocity:V3;angularVelocity:V3;enabled:boolean};
- health:number;burnTimer:number;wrecked:boolean;occupied:boolean;driverInput:boolean;scriptDriven:boolean;exitHandbrake:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
+ health:number;burnTimer:number;wrecked:boolean;occupied?:boolean;driverInput?:boolean;scriptDriven?:boolean;exitHandbrake?:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
  doors:{angle:number;prevAngle:number;angVel:number;hitOpenStop:boolean}[];
  upgrades:[number,number][];upgradedStereo:boolean;wheelScale:number;paintjob:number;engineBroken:boolean;
  bombOnBoard:number;bombTimerMs:number;bombInstalledByPlayer:boolean;bombDetonatedByPlayer:boolean;pendingExplosion:boolean;explosionByPlayer:boolean;cutsceneExplosion?:{shake:boolean;bits:boolean;explosion:boolean;sound:boolean};
@@ -1771,7 +1771,7 @@ export class WorldCar {
   requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
    [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
 
-  const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.occupied,snapshot.driverInput,snapshot.scriptDriven,snapshot.exitHandbrake,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
+  const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.occupied??false,snapshot.driverInput??false,snapshot.scriptDriven??false,snapshot.exitHandbrake??false,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
    snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
    snapshot.freebies,snapshot.tyresDontBurst,snapshot.onlyDamagedByPlayer,snapshot.takeLessDamage,snapshot.petrolTankIsWeakPoint,
    snapshot.taxiLight,snapshot.canBeDamaged,snapshot.canBeVisiblyDamaged,snapshot.heavy,snapshot.healthFlags.engineRunning,
@@ -1781,7 +1781,7 @@ export class WorldCar {
    snapshot.flags.lightsFlag,snapshot.flags.trafficOrigin];
   requireAsset(bools.every(v=>typeof v==='boolean'),'Invalid vehicle flags.');
   this.health=snapshot.health;this.burnTimer=snapshot.burnTimer;this.wrecked=snapshot.wrecked;
-  this.occupied=snapshot.occupied;this.driverInput=snapshot.driverInput;this.scriptDriven=snapshot.scriptDriven;this.exitHandbrake=snapshot.exitHandbrake;
+  this.occupied=snapshot.occupied??false;this.driverInput=snapshot.driverInput??this.occupied;this.scriptDriven=snapshot.scriptDriven??false;this.exitHandbrake=snapshot.exitHandbrake??false;
   this.damageState.panels.splice(0,this.damageState.panels.length,...snapshot.damageState.panels);
   this.damageState.doors.splice(0,this.damageState.doors.length,...snapshot.damageState.doors);
   this.damageState.lights.splice(0,this.damageState.lights.length,...snapshot.damageState.lights);
