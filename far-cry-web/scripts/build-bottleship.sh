@@ -69,6 +69,20 @@ node --input-type=module -e '
   }
   fs.writeFileSync(screenPath, screen);
 
+  const overridesPath = "public/gog-overrides.json";
+  const overrides = JSON.parse(fs.readFileSync(overridesPath, "utf8"));
+  overrides["1207658750"] = {
+    comment: "Far Cry GOG (product 1207658750): initial web profile; verify on target device",
+    manifest: {
+      emulator: {
+        osVersion: { major: 5, minor: 1, build: 2600, platformId: 2 },
+        screenResolution: { width: 1024, height: 768, bpp: 32 },
+        memory: { ram: 536870912 }
+      }
+    }
+  };
+  fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2) + "\\n");
+
   const manifestPath = "public/manifest.webmanifest";
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   manifest.name = "Far Cry Web Edition";
