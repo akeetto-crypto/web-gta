@@ -1258,9 +1258,13 @@ async function boot() {
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
   if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
   if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
-   if(!progression.saveToSlot(slot)||!mission)return false;
-   const snapshot=createFullSaveSnapshot();
+   if(!mission)return false;
+   const snapshot=createFullSaveSnapshot(),previous=await fullSaveStore.load(slot);
    await fullSaveStore.save(slot,snapshot);
+   if(!progression.saveToSlot(slot)){
+    try{if(previous)await fullSaveStore.save(slot,previous);else await fullSaveStore.remove(slot);}catch(error){console.error('Could not roll back an incomplete save slot',error);}
+    return false;
+   }
    return true;
   },slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
