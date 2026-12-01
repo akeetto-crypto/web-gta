@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b10">
+  <title>Far Cry — проверка браузера</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#080b10;color:#e8edf5}
+    *{box-sizing:border-box}
+    body{margin:0;padding:24px;max-width:760px;margin-inline:auto}
+    h1{font-size:24px;margin:12px 0 8px}
+    p{color:#9ba8b8;line-height:1.5}
+    .card{background:#111821;border:1px solid #263342;border-radius:14px;padding:16px;margin:14px 0}
+    .row{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #263342}
+    .row:last-child{border:0}
+    .value{font-weight:650;text-align:right}
+    .ok{color:#72d6a0}.bad{color:#ff8585}.warn{color:#f3c76b}
+    canvas{display:block;width:100%;height:220px;background:#05080c;border-radius:10px}
+    button{border:0;border-radius:9px;padding:12px 16px;background:#e8edf5;color:#111821;font-weight:700}
+    code{color:#b7d6ff}
+  </style>
+</head>
+<body>
+  <p>FAR CRY WEB · W0</p>
+  <h1>Проверка iPhone Safari</h1>
+  <p>Проверяем WebGPU, SharedArrayBuffer и условия запуска браузерного порта. Это диагностическая страница, не сама игра.</p>
+  <div class="card" id="results"><div class="row"><span>Проверка</span><span class="value">Выполняется…</span></div></div>
+  <div class="card">
+    <strong>Тест графики WebGPU</strong>
+    <p id="gpu-status">Ожидание запуска…</p>
+    <canvas id="gpu-canvas" width="640" height="360"></canvas>
+  </div>
+  <button id="rerun">Проверить ещё раз</button>
+  <script>
+    const results = document.querySelector('#results');
+    const gpuStatus = document.querySelector('#gpu-status');
+    const canvas = document.querySelector('#gpu-canvas');
+
+    function row(name, value, kind='warn') {
+      return '<div class="row"><span>'+name+'</span><span class="value '+kind+'">'+value+'</span></div>';
+    }
+
+    async function run() {
+      results.innerHTML = '';
+      const checks = [];
+      const ua = navigator.userAgent;
+      checks.push(row('Браузер', /Safari/.test(ua) && !/Chrome|CriOS|Edg/.test(ua) ? 'Safari' : 'Другой браузер'));
+      checks.push(row('HTTPS / secure context', window.isSecureContext ? 'Да' : 'Нет', window.isSecureContext ? 'ok' : 'bad'));
+      checks.push(row('WebGPU API', navigator.gpu ? 'Доступен' : 'Нет', navigator.gpu ? 'ok' : 'bad'));
+      checks.push(row('SharedArrayBuffer', typeof SharedArrayBuffer !== 'undefined' ? 'Доступен' : 'Нет', typeof SharedArrayBuffer !== 'undefined' ? 'ok' : 'bad'));
+      checks.push(row('crossOriginIsolated', String(window.crossOriginIsolated), window.crossOriginIsolated ? 'ok' : 'warn'));
+      checks.push(row('Экран', screen.width+' × '+screen.height+' · DPR '+(devicePixelRatio||1)));
+      checks.push(row('Память устройства (если доступна)', navigator.deviceMemory ? navigator.deviceMemory+' GB' : 'Браузер не сообщает'));
+      results.innerHTML = checks.join('');
+
+      if (!navigator.gpu) {
+        gpuStatus.textContent = 'WebGPU недоступен. Для BottleShip это блокирующее ограничение.';
+        return;
+      }
+
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) throw new Error('GPU adapter не найден');
+        const device = await adapter.requestDevice();
+        const context = canvas.getContext('webgpu');
+        if (!context) throw new Error('Не удалось создать WebGPU canvas context');
+        const format = navigator.gpu.getPreferredCanvasFormat();
+        context.configure({device, format, alphaMode:'opaque'});
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginRenderPass({
+          colorAttachments:[{
+            view:context.getCurrentTexture().createView(),
+            clearValue:{r:0.035,g:0.34,b:0.48,a:1},
+            loadOp:'clear',
+            storeOp:'store'
+          }]
+        });
+        pass.end();
+        device.queue.submit([encoder.finish()]);
+        gpuStatus.textContent = 'Успешно: WebGPU adapter, device и canvas созданы; кадр очищен.';
+        gpuStatus.className = 'ok';
+      } catch (error) {
+        gpuStatus.textContent = 'Ошибка WebGPU: '+(error && error.message ? error.message : String(error));
+        gpuStatus.className = 'bad';
+      }
+    }
+
+    document.querySelector('#rerun').addEventListener('click', run);
+    run();
+  </script>
+</body>
+</html>
