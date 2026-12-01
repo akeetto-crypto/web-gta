@@ -1,44 +1,63 @@
 # Far Cry — Web Edition
 
-Browser-based Far Cry (2004) level reconstruction project for desktop browsers and iPhone Safari.
+Browser build of the original Far Cry (2004), based on BottleShip 0.8.0.
 
-## Current milestone
+## Runtime
 
-- Vite + TypeScript application.
-- MIT-licensed GMV CryEngine 1 reader and WebGL2 renderer.
-- Select the original game folder (desktop), multiple game files (mobile), or a ZIP bundle containing the game resources.
-- Indexes the folder, opens original PAK archives, finds editor .cry levels, parses terrain heightmaps, water, static props, entities and vegetation.
-- Resolves original textures from the selected game files.
-- Free-fly exploration camera: keyboard/mouse on desktop, touch movement pad and drag-look on mobile.
-- No copyrighted game archives, levels, models, textures, audio, or executable are bundled.
+The production build downloads and builds the pinned upstream BottleShip release at build time:
 
-## First test: original Fort demo
+- Upstream: https://github.com/jenissimo/bottleship
+- Pinned version: `v0.8.0`
+- Upstream license: Apache-2.0
+- Runtime: x86 emulation in WebAssembly, Win32/Direct3D 9 HLE, WebGPU, WebAudio, OPFS
+- Mobile: BottleShip 0.8 documents iOS/iPadOS 27 JIT and touch-control support
 
-See [DEMO_SETUP.md](./DEMO_SETUP.md) for verified demo download references, checksums, Windows installation steps, and the folder/ZIP layout expected by the browser viewer. The installer ZIP itself is not a ready-to-load game bundle; install it first and then select the installed demo directory.
+BottleShip's compatibility list marks the full Far Cry as `playable`. The original Far Cry Research Demo 2 is also listed separately; its Research level has been checked with terrain, water and distance fog. The compatibility label means the game reaches gameplay, not that every mission and every device has been independently tested.
 
-## Run
+Upstream compatibility notes:
+- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/compatibility.md
+- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/releases/0.8.md
 
-```sh
-npm install
-npm run dev
-npm run build
-```
+## Build
 
-## Load the game
+Vercel uses `npm run build`, which runs `scripts/build-bottleship.sh`.
 
-1. Use a legitimate copy of Far Cry (2004).
-2. On desktop choose the Far Cry installation folder. On mobile choose the .cry level file, its matching level.pak, and the required Objects.pak / Textures PAK archives where the file picker permits multiple selection.
-3. Choose a discovered .cry level and press Load Level.
-4. Desktop: WASD + mouse. Mobile: drag the scene to look and use the on-screen pad to move.
+The script:
+1. Installs Bun if it is not already available.
+2. Clones BottleShip `v0.8.0` including its v86 submodule.
+3. Builds the player under `/player/`.
+4. Removes the upstream public-game catalog because the WGB demo bundles are hosted separately and are not included in this repository.
+5. Copies the required public runtime assets to the site root (BottleShip uses root-relative URLs for BIOS and WASM resources).
+6. Creates a Far Cry landing page at `/`.
 
-The full level loader expects the .cry file and level.pak to retain their relative folder relationship, and object/texture PAK archives to be indexed. Selecting an entire game folder is the most reliable way to preserve paths. ZIP import can use more memory because nested PAK archives are copied into browser memory before parsing.
+To override the upstream version for a controlled test, set `BOTTLESHIP_REF` before running the build.
 
-## Important status
+## Deploy requirements
 
-This milestone is an original-level loader and free-fly scene explorer, not yet a complete campaign port. Player collision, weapon handling, enemy AI, mission scripting, vehicles, save/load, original sound and cutscenes are still future work. Level support depends on the selected game's resource layout and on the beta CryEngine 1 parser.
+The site must send:
 
-## Technical references
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Embedder-Policy: require-corp`
 
-- https://github.com/shibisty/gmv — MIT-licensed model/level parsing and WebGL2 renderer.
-- https://github.com/shibisty/ext-mv — browser viewer reference.
-- https://www.moddb.com/games/far-cry/downloads/cryengine-mod-sdk-14 — CryEngine MOD SDK mirror.
+These headers are configured in `vercel.json` and are required for SharedArrayBuffer. The static host must serve WASM assets with appropriate MIME types. The original game files are not included in the repository or deployment.
+
+## Import the full game
+
+Open the player at `/player/`, choose **Add game**, then import one of:
+
+- A supported GOG offline installer (select the setup EXE and every matching BIN part together, preserving their filenames).
+- A BottleShip `.wgb` bundle created from an installed copy of the game.
+
+For an iPhone, a single WGB file is the most practical way to transfer an installed Windows game. Create the bundle on the Windows PC with BottleShip's `tools/make-wgb.ts`, then move the WGB to the iPhone's Files app and import it in Safari.
+
+BottleShip stores the imported game and writable save overlay locally in OPFS. Browser storage quota applies; leave substantial free storage before importing a multi-gigabyte game.
+
+## Known caveat
+
+BottleShip's source documents a Far Cry shader-compilation limitation: the game invokes its bundled x86 `fxc.exe` to compile shader permutations, while the browser runtime does not run that helper process. Without a suitable precompiled shader cache, the world can render without its normal shading even though the menus and gameplay run. The public Research Demo 2 bundle is documented as including a shader cache and AMD adapter profile. Full-game graphics therefore need a real-device test with the exact game build and its shader cache.
+
+## Security and assets
+
+- No commercial game files, installers, WGB bundles, or original Far Cry assets are committed here.
+- User-selected files are processed locally by BottleShip.
+- Do not upload game data to GitHub or Vercel.
