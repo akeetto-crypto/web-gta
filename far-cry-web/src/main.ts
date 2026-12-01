@@ -54,15 +54,20 @@ function setProgress(text: string, n?: number, total?: number) {
 session.on('progress', (p) => { if (!p) { progressWrap.classList.add('hidden'); return; } setProgress(p.text, p.done, p.total); });
 session.on('status', (s) => setStatus(s.text, s.error));
 
-function showLevels(archive: Archive) {
-  levelEntries = archive.entries.filter((e) => /\.cry$/i.test(e.path)).sort((a,b) => a.path.localeCompare(b.path));
+function showLevels(archives: Archive[]) {
+  levelSources = archives.flatMap((archive) => archive.entries.filter((entry) => /\\.cry$/i.test(entry.path)).map((entry) => ({ archive, entry })));
+  levelSources.sort((x,y) => x.entry.path.localeCompare(y.entry.path));
   levelSelect.innerHTML = '';
-  for (const entry of levelEntries) { const option = document.createElement('option'); option.value = entry.path; option.textContent = entry.path; levelSelect.append(option); }
-  levelChooser.classList.toggle('hidden', levelEntries.length === 0);
-  if (!levelEntries.length) { hintEl.textContent = 'ФАЙЛЫ ЗАГРУЖЕНЫ, НО .CRY УРОВЕНЬ НЕ НАЙДЕН'; setStatus('LEVEL NOT FOUND', true); }
-  else { hintEl.textContent = `НАЙДЕНО УРОВНЕЙ: ${levelEntries.length}`; setStatus(`FOUND ${levelEntries.length} LEVEL(S)`); }
+  levelSources.forEach(({archive, entry}, index) => {
+    const option = document.createElement('option');
+    option.value = String(index);
+    option.textContent = `${entry.path} · ${archive.name}`;
+    levelSelect.append(option);
+  });
+  levelChooser.classList.toggle('hidden', levelSources.length === 0);
+  if (!levelSources.length) { hintEl.textContent = 'ФАЙЛЫ ЗАГРУЖЕНЫ, НО .CRY УРОВЕНЬ НЕ НАЙДЕН'; setStatus('LEVEL NOT FOUND', true); }
+  else { hintEl.textContent = `НАЙДЕНО УРОВНЕЙ: ${levelSources.length}`; setStatus(`FOUND ${levelSources.length} LEVEL(S)`); }
 }
-
 async function ingestFiles(input: FileList | File[]) {
   const files = Array.from(input) as BlobFile[];
   if (!files.length) return;
@@ -140,7 +145,6 @@ async function loadSelectedLevel() {
     hintEl.textContent = message.slice(0, 130); setStatus('LEVEL ERROR', true);
   } finally { done(); }
 }
-
 $('folder').addEventListener('change', async (e) => { const f = (e.currentTarget as HTMLInputElement).files; if (f) await ingestFiles(f); });
 $('files').addEventListener('change', async (e) => { const f = (e.currentTarget as HTMLInputElement).files; if (f) await ingestFiles(f); });
 $('loadLevel').addEventListener('click', loadSelectedLevel);
