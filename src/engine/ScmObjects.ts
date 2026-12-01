@@ -462,9 +462,43 @@ export class ScmObjects {
   }
  }
  /** SET_OBJECT_PROOFS: the five physicalFlags the reversed SET_CAR_PROOFS and SET_CHAR_PROOFS set. */
+ /** Capture script-owned object records. Three/Rapier views are excluded and rebuilt by the world host. */
+ createSnapshot():ScmObjectsSnapshot{
+  const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
+  return {version:1,nextHandle:this.nextHandle,poolTable:clone(this.poolTable),objects:[...this.objects.values()].map(object=>clone(object))};
+ }
+ /** Restore into an empty pool before the host reconciles render and physics representations. */
+ restoreSnapshot(snapshot:ScmObjectsSnapshot){
+  requireAsset(snapshot.version===1,'Unsupported script-object snapshot version.');
+  requireAsset(this.objects.size===0,'Script-object restore requires an empty pool.');
+  requireAsset(Number.isInteger(snapshot.nextHandle)&&snapshot.nextHandle>0,'Invalid script-object handle cursor.');
+  requireAsset(snapshot.objects.length<=MAX_SCRIPT_OBJECTS,'Script-object snapshot exceeds the native pool.');
+  const handles=new Set<number>();
+  for(const object of snapshot.objects){
+   requireAsset(Number.isInteger(object.handle)&&object.handle>0&&!handles.has(object.handle),'Invalid or duplicate script-object handle.');
+   requireAsset([object.position?.x,object.position?.y,object.position?.z,object.heading,object.rotation?.x,object.rotation?.y,
+    object.scale,object.health,object.mass].every(Number.isFinite),'Invalid script-object state.');
+   requireAsset(typeof object.model==='string'||typeof object.model==='number','Invalid script-object model.');
+   handles.add(object.handle);
+  }
+  requireAsset(snapshot.nextHandle>Math.max(0,...handles),'Script-object handle cursor precedes a live handle.');
+  const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
+  this.poolTable.min=clone(snapshot.poolTable.min);this.poolTable.max=clone(snapshot.poolTable.max);
+  for(const saved of snapshot.objects){
+   const object=clone(saved);this.objects.set(object.handle,object);
+   if(object.pendingBaseLift)this.pendingBaseLifts.add(object);
+   if(object.fadeAlpha!==undefined)this.fading.add(object.handle);
+  }
+  this.nextHandle=snapshot.nextHandle;this.broken.length=0;
+ }
  setProofs(handle:number,proofs:{bullet:boolean;fire:boolean;explosion:boolean;collision:boolean;melee:boolean}){
   this.at(handle).proofs={...proofs};
  }
+}
+/** Plain-data snapshot of the script object pool. Render/physics bodies are rebuilt by the world host. */
+export interface ScmObjectsSnapshot {
+ version:1;nextHandle:number;poolTable:{min:{x:number;y:number;z:number};max:{x:number;y:number;z:number}};
+ objects:ScmObject[];
 }
 /** The unit quaternion of the rotation whose columns are these three native axes (Shepperd's method). */
 export function quaternionFromRows(right:{x:number;y:number;z:number},forward:{x:number;y:number;z:number},up:{x:number;y:number;z:number}){
