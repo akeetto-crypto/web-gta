@@ -88,7 +88,7 @@ export interface ScmMissionEntitySnapshot {
 }
 /** Coordinated SCM execution snapshot. ScmGameState and non-SCM world systems are separate layers. */
 export interface ScmMissionExecutionSnapshot {
- version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;entities:ScmMissionEntitySnapshot;
+ version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;gameState:import('../engine/ScmGameState').ScmGameStateSnapshot;entities:ScmMissionEntitySnapshot;
  missionClockMs:number;elapsedMs:number;frameMs:number;started:boolean;
 }
 /** What the browser can answer for the script while it runs its opening. */
@@ -4884,9 +4884,10 @@ export class ScmMission {
  /** Capture scheduler memory and SCM-owned entities synchronously at the same idle frame boundary.
   * This is an execution layer, not a complete world save: ScmGameState and ambient world systems are separate. */
  createExecutionSnapshot():ScmMissionExecutionSnapshot{
+  const gameState=this.runtime.game.createSnapshot();
   const runtime=this.runtime.createSnapshot();
   const entities=this.createEntitySnapshot();
-  return {version:1,runtime,entities,missionClockMs:this.clockMs,elapsedMs:this.elapsed,frameMs:this.frameMs,started:this.started};
+  return {version:1,runtime,gameState,entities,missionClockMs:this.clockMs,elapsedMs:this.elapsed,frameMs:this.frameMs,started:this.started};
  }
  /** Rebuild SCM-owned entities before reactivating their script threads, so restored handles resolve on the first tick. */
  async restoreExecutionSnapshot(snapshot:ScmMissionExecutionSnapshot){
@@ -4894,6 +4895,7 @@ export class ScmMission {
   requireAsset(!this.started&&!this.stopped,'SCM execution restore requires a fresh, unstopped mission host.');
   requireAsset([snapshot.missionClockMs,snapshot.elapsedMs,snapshot.frameMs].every(Number.isFinite)&&snapshot.missionClockMs>=0&&snapshot.elapsedMs>=0&&snapshot.frameMs>=0,
    'Invalid SCM mission clock state.');
+  this.runtime.game.restoreSnapshot(snapshot.gameState);
   await this.restoreEntitySnapshot(snapshot.entities);
   this.runtime.restoreSnapshot(snapshot.runtime);
   this.clockMs=snapshot.missionClockMs>>>0;this.elapsed=snapshot.elapsedMs;this.frameMs=snapshot.frameMs;this.started=snapshot.started;
