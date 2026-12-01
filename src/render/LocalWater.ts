@@ -35,9 +35,9 @@ export class LocalWater {
     // linear space for Three's fog/output stages; never mutate a borrowed texture.
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{uCameraPosition:u.uCameraPosition,uSkyTop:u.uSkyTop,uSkyHorizon:u.uSkyHorizon,uSunDirection:u.uSunDirection,uSunColor:u.uSunColor,uEnvironmentEnabled:u.uEnvironmentEnabled});
-      shader.vertexShader='varying vec3 vWaterWorldPosition;\\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      shader.vertexShader='varying vec3 vWaterWorldPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;`);
-      shader.fragmentShader='uniform vec3 uCameraPosition;uniform vec3 uSkyTop;uniform vec3 uSkyHorizon;uniform vec3 uSunDirection;uniform vec3 uSunColor;uniform float uEnvironmentEnabled;varying vec3 vWaterWorldPosition;\\n'+shader.fragmentShader;
+      shader.fragmentShader='uniform vec3 uCameraPosition;uniform vec3 uSkyTop;uniform vec3 uSkyHorizon;uniform vec3 uSunDirection;uniform vec3 uSunColor;uniform float uEnvironmentEnabled;varying vec3 vWaterWorldPosition;\n'+shader.fragmentShader;
       const map=THREE.ShaderChunk.map_fragment.replace('diffuseColor *= sampledDiffuseColor;',`
         vec3 displayWater = sRGBTransferOETF(vec4(diffuseColor.rgb,1.0)).rgb;
         diffuseColor.rgb = sRGBTransferEOTF(vec4(displayWater * sampledDiffuseColor.rgb,1.0)).rgb;
