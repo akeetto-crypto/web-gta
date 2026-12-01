@@ -75,8 +75,8 @@ The Research Demo 2 WGB is documented as including the engine shader cache and A
 - [x] Add production build script and Vercel configuration.
 - [x] Add Far Cry-specific landing page and import instructions.
 - [x] Add GitHub Actions build workflow.
-- [ ] Obtain a successful CI build artifact.
-- [ ] Deploy the integrated app to Vercel.
+- [x] Obtain a successful CI build artifact (GitHub Actions run 46657590979, commit `8a04f7f`).
+- [ ] Deploy the integrated app to Vercel (Vercel's Hobby API deployment quota currently blocks new deployments; retry after the 24-hour limit resets).
 - [ ] Verify WebGPU and SharedArrayBuffer on iPhone 14 Safari.
 - [ ] Import a full Far Cry copy and test menu, levels, input, audio, saves and reload.
 - [ ] Test shader cache and tune graphics/performance on iPhone.
