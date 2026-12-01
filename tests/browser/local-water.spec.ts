@@ -74,3 +74,17 @@ test('the camera-range patch carries CalculateWavesOnlyForCoordinate displacemen
  });
  expect(result.calm).toBeLessThan(128*3);expect(result.wavy).toBeGreaterThan(128*10);expect(result.later).not.toBe(result.wavy);expect(errors).toEqual([]);
 });
+
+test('native water adds a restrained timecycle sky reflection and sun glint',async({page})=>{
+ await page.goto('/models.html');const result=await page.evaluate(async()=>{
+  const T=await import('/node_modules/three/build/three.module.js'),{LocalWater}=await import('/src/render/LocalWater.ts');
+  const scene=new T.Scene(),water=new LocalWater(scene);water.load('0 0 0 0 0 0 0 20 0 0 0 0 0 0 0 20 0 0 0 0 0 20 20 0 0 0 0 0 1','reflection.dat');
+  const camera=new T.PerspectiveCamera(60,1,.1,30);camera.position.set(0,1,5);camera.lookAt(0,0,0);
+  const renderer=new T.WebGLRenderer();renderer.setSize(128,128);const gl=renderer.getContext();
+  const pixel=()=>{renderer.render(scene,camera);const p=new Uint8Array(4);gl.readPixels(64,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return Array.from(p).slice(0,3);};
+  const base={color:[.2,.2,.2],opacity:1};water.update(0,base,undefined,0,camera.position);const plain=pixel();
+  water.update(0,base,undefined,0,camera.position,720,{top:[1,0,0],horizon:[1,0,0],sunColor:[0,0,0]});const reflected=pixel();
+  water.dispose();renderer.dispose();return {plain,reflected};
+ });
+ expect(result.reflected[0]).toBeGreaterThan(result.plain[0]+5);expect(result.reflected[1]).toBeLessThanOrEqual(result.plain[1]+1);
+});
