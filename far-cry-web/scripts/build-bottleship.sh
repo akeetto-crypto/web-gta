@@ -38,6 +38,21 @@ node --input-type=module -e '
   html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
   fs.writeFileSync(htmlPath, html);
 
+  const screenPath = "src/library/GameSelectScreen.tsx";
+  let screen = fs.readFileSync(screenPath, "utf8");
+  const replacements = [
+    ["Bottle<b>Ship</b>", "FAR <b>CRY</b>"],
+    ["Run classic Windows games in your browser.", "Original Far Cry · powered by BottleShip"],
+    ["Turn classic Windows games into browser-playable packages.", "Play the original Far Cry in your browser."],
+    ["Drop a GOG installer, a folder, a ZIP, or a .wgb file. BottleShip runs it locally with\\n            WebAssembly + WebGPU — nothing is uploaded.", "Import your own Far Cry GOG offline installer or a .wgb bundle. The game is processed locally with WebAssembly + WebGPU; nothing is uploaded."],
+    ["+ Add your first game", "+ Import Far Cry"]
+  ];
+  for (const [before, after] of replacements) {
+    if (!screen.includes(before)) throw new Error("BottleShip UI patch target not found: " + before.slice(0, 60));
+    screen = screen.replace(before, after);
+  }
+  fs.writeFileSync(screenPath, screen);
+
   const manifestPath = "public/manifest.webmanifest";
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   manifest.name = "Far Cry Web Edition";
