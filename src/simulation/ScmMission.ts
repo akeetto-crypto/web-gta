@@ -3224,7 +3224,7 @@ export class ScmMission {
    resolve:(model,position,heading)=>this.world.resolveScriptPed?.(this.pedModel(model),position,heading),
    // A ped made in a car the browser is still building waits for the car.
    spawnInCar:async(pedType,model,vehicle,seat)=>this.world.spawnScriptPedInCar(pedType,this.pedModel(model),await this.vehicleOrPlayer(vehicle),seat),
-   spawnRandomInCar:async(vehicle,seat)=>this.world.spawnScriptRandomPedInCar(await this.vehicleOrPlayer(vehicle),seat),
+   spawnRandomInCar:async(vehicle,seat)=>await this.world.spawnScriptRandomPedInCar(await this.vehicleOrPlayer(vehicle),seat)??undefined,
    spawnOnCar:async(pedType,model,vehicle,offset,turret)=>this.world.spawnScriptPedOnCar(pedType,this.pedModel(model),await this.vehicleOrPlayer(vehicle),offset,turret),
    place:(ped,position)=>{this.world.placeScriptPed(ped,position);},
    setHeading:(ped,degrees)=>{this.world.setScriptPedHeading(ped,degrees);},
@@ -3248,7 +3248,7 @@ export class ScmMission {
    release:(ped,keepTask)=>{this.world.releaseScriptPed(ped,keepTask);},
   },SCRIPT_PED_FIRST_HANDLE);
   this.vehicles=new ScmVehiclePool<unknown>({
-   spawn:(model,position,heading)=>this.world.spawnScriptVehicle(model,position,heading),
+   spawn:(model,position,heading)=>this.world.spawnScriptVehicle(model,position,heading)??Promise.resolve(undefined),
    resolve:(model,position,heading)=>this.world.resolveScriptVehicle?.(model,position,heading),
    place:(car,position,heading)=>{this.world.placeScriptVehicle(car,position,heading);},
    positionOf:car=>this.world.scriptVehiclePosition(car),
