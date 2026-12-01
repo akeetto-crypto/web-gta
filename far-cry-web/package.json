@@ -1,0 +1,22 @@
+{
+  "name": "far-cry-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@gmvjs/core": "^0.1.0",
+    "@gmvjs/cryengine1": "^0.1.0",
+    "@gmvjs/renderer": "^0.1.0",
+    "three": "^0.186.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.186.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
