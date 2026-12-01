@@ -45,7 +45,7 @@ node --input-type=module -e '
   manifest.description = "Play Far Cry in your browser";
   manifest.start_url = "/player/";
   manifest.scope = "/player/";
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\\n");
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 '
 
 # The upstream public demo bundles are hosted separately by BottleShip.
