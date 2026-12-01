@@ -218,7 +218,7 @@ const MAXIMUM_CHAOS=[0,115,365,875,1800,3500,6900];
 /** JSON-safe graph node used for mutable SCM subsystem state. Host callbacks and live world objects are intentionally omitted. */
 export type ScmGameStateValue =
  | null | boolean | number | string
- | {type:'undefined'}
+ | {type:'undefined'} | {type:'number';value:'NaN'|'Infinity'|'-Infinity'}
  | {type:'array';items:ScmGameStateValue[]}
  | {type:'object';entries:[string,ScmGameStateValue][]}
  | {type:'map';entries:[ScmGameStateValue,ScmGameStateValue][]}
@@ -226,11 +226,11 @@ export type ScmGameStateValue =
  | {type:'typed';constructor:string;values:number[]}
  | {type:'bytes';values:number[]};
 export interface ScmGameStateSnapshot {version:1;state:ScmGameStateValue}
-const OMIT_SNAPSHOT_KEYS=new Set(['objects','streamedScripts','carRecordingVehicles','player','world','scene','body','collider','controller','view','actor','source','stream','audio']);
+const OMIT_SNAPSHOT_KEYS=new Set(['objects','streamedScripts','carRecordingVehicles','bound','player','world','scene','body','collider','controller','view','actor','source','stream','audio']);
 function encodeScmState(value:unknown,path:WeakSet<object>):ScmGameStateValue{
  if(value===undefined)return {type:'undefined'};
  if(value===null||typeof value==='boolean'||typeof value==='string')return value;
- if(typeof value==='number')return Number.isFinite(value)?value:{type:'object',entries:[['$number',String(value)]]};
+ if(typeof value==='number')return Number.isFinite(value)?value:{type:'number',value:String(value) as 'NaN'|'Infinity'|'-Infinity'};
  if(typeof value==='function'||typeof value==='symbol')return {type:'undefined'};
  if(typeof value==='bigint')return String(value);
  if(typeof value!=='object')return {type:'undefined'};
@@ -261,6 +261,7 @@ function decodeScmState(current:unknown,node:ScmGameStateValue):unknown{
  if(!('type' in node))return node;
  switch(node.type){
   case 'undefined':return undefined;
+  case 'number':return node.value==='NaN'?Number.NaN:node.value==='Infinity'?Number.POSITIVE_INFINITY:Number.NEGATIVE_INFINITY;
   case 'array':{
    const out=Array.isArray(current)?current:[];out.length=node.items.length;
    for(let i=0;i<node.items.length;i++)out[i]=decodeScmState(out[i],node.items[i]);
