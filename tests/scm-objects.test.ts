@@ -2,7 +2,7 @@ import {describe,expect,test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {ScmThread,type ScmThreadHost,type ScmWorldCommands} from '../src/engine/ScmThread';
 import {ScmGameState} from '../src/engine/ScmGameState';
-import {COL_DAMAGE_EFFECT_SMASH_COMPLETELY,OBJECT_MISSION,OBJECT_MISSION2,fixAngleDegrees} from '../src/engine/ScmObjects';
+import {COL_DAMAGE_EFFECT_SMASH_COMPLETELY,OBJECT_MISSION,OBJECT_MISSION2,ScmObjects,fixAngleDegrees} from '../src/engine/ScmObjects';
 import {readScmHeader,decodeScmInstructions} from '../src/assets/scm';
 
 const file=()=>new Uint8Array(readFileSync('public/play/world/files/scripts/main.scm'));
