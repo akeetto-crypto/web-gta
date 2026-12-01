@@ -1650,7 +1650,7 @@ export class WorldPedestrians {
   walkers(){return this.people.filter(p=>p.health>0&&p.down===0).map(p=>({key:p as object,position:{...p.actor.player.position},speed:p.actor.player.speed,grounded:true}));}
 
   /** Resolve an adopted SCM ped handle to a world ped already recreated at its saved model and position. */
-  resolveScriptPed(modelRef:number|string,position:{x:number;y:number;z:number},_heading:number){
+  findRestoredScriptPed(modelRef:number|string,position:{x:number;y:number;z:number},_heading:number){
    let best:Pedestrian|undefined,bestDistance=1.5*1.5;
    for(const ped of this.people){
     if(ped.modelRef!==modelRef)continue;
