@@ -1,8 +1,11 @@
+import msklCatalogJson from '../assets/mskl_all_tables_translations.json';
+
 export type GameLanguage = 'en' | 'ru';
 
 const STORAGE_KEY = 'web-gta.language.v1';
 const TRANSLATIONS_KEY = 'web-gta.translations.ru.v1';
 let language: GameLanguage = 'en';
+const msklCatalog = msklCatalogJson as { entries: Record<string, string> };
 const BUILTIN_TRANSLATIONS: Record<string, string> = Object.fromEntries(
   Object.entries(msklCatalog.entries).map(([key, value]) => [normalizeTranslationKey(key), value]),
 );
