@@ -7,6 +7,7 @@ function rotatedColours(catalog:{colors:Parameters<typeof carColorVariationCount
 }
 /** CWorld's MAP_Z_LOW_LIMIT: a script coordinate at or under this asks for the ground instead. */
 const MAP_Z_LOW_LIMIT=-100;
+const requireFleetAsset=(condition:unknown,message:string)=>{if(!condition)throw new Error(message);};
 import {WorldPlane,PLAYABLE_PLANES} from './WorldPlane';
 import {aircraftBaseOffset} from './nativeAircraftBase';
 import {fixedGroundDistance} from './fixedGround';
@@ -16,7 +17,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {Quaternion,Vector3,type Scene} from 'three';
 import {rcBanditHitsCarWheels} from './nativeRcBandit';
 import type {Simulation} from './Simulation';
-import {WorldCar} from './WorldCar';
+import {WorldCar,type WorldCarSnapshot} from './WorldCar';
 import {openStaticWorld} from '../assets/staticWorldArchive';
 import {openStaticWorldVehicles} from '../assets/staticWorldVehicles';
 import {loadFixedWorldCar,isBuildableCar} from '../assets/fixedWorldCar';
@@ -394,9 +395,11 @@ export class WorldFleet {
  /** Generators whose spawn is still loading. */
  private get busy(){return this.attempted.size>0;}
  private disposed=false;
+ private starter?:WorldCar;
  private nextCheck=0;
  private catalog?:Awaited<ReturnType<typeof openStaticWorldVehicles>>;
  constructor(private sim:Simulation,private scene:Scene,private road:Awaited<ReturnType<typeof loadWorldRoadMaterials>>,starter:WorldCar|undefined,private readonly base:string){
+  this.starter=starter;
   if(starter){starter.playerVehicle=()=>this.occupied;starter.playerBikeBody=()=>this.occupiedBike?.body.handle;this.cars.add(starter);}
   this.catalogReady=openStaticWorld(base).then(openStaticWorldVehicles);
   void this.catalogReady.then(catalog=>{if(!this.disposed)this.catalog=catalog;}).catch(error=>this.failures.set('catalog',String(error)));
@@ -437,6 +440,24 @@ export class WorldFleet {
   * a z at or below the map's low limit dropped to the ground first, lifted off the base of its model, kept from
   * removal, engine off and abandoned. Unlike the traffic spawn it does not refuse a spot that is taken: the original
   * clears the space with CTheScripts::ClearSpaceForMissionEntity rather than declining to make the car. */
+ /** Restore the player's occupied ordinary car without running ClearSpaceForMissionEntity or changing its saved transform. */
+ async restorePlayerVehicle(snapshot:WorldCarSnapshot){
+  requireFleetAsset(snapshot.occupied&&!snapshot.missionCar,'Only an occupied non-mission car can be restored by the world-fleet player-vehicle layer.');
+  const catalog=await this.catalogReady;
+  let car=this.starter&&!this.starter.disposed&&this.starter.modelId===snapshot.modelId?this.starter:undefined;
+  if(!car){
+   const assets=await loadFixedWorldCar(catalog,{modelId:snapshot.modelId,primaryColor:-1,secondaryColor:-1,
+    plateRegion:nativeWeatherRegion(this.sim.player.position.x,-this.sim.player.position.z),raining:this.raining?.()??false,playerColours:this.playerColours()});
+   if(this.disposed)throw new Error('World fleet disposed while restoring the player vehicle.');
+   const q=snapshot.body.rotation,heading=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
+   car=new WorldCar(this.sim,this.scene,assets,{...snapshot.body.translation},this.road,heading);
+   this.cars.add(car);
+  }
+  car.otherCar=handle=>this.carByBody(handle);car.otherVehicle=handle=>this.vehicleByBody(handle);
+  car.playerVehicle=()=>this.occupied;car.playerBikeBody=()=>this.occupiedBike?.body.handle;car.waterLevel=this.waterLevel;
+  car.restoreSnapshot(snapshot);
+  return car;
+ }
  async spawnScriptCar(modelId:number,position:{x:number;y:number;z:number},heading:number,componentsToUse?:readonly [number,number]){
   const catalog=await this.catalogReady;
   const assets=await loadFixedWorldCar(catalog,{modelId,primaryColor:-1,secondaryColor:-1,plateRegion:nativeWeatherRegion(this.sim.player.position.x,-this.sim.player.position.z),raining:this.raining?.()??false,playerColours:this.playerColours()});
