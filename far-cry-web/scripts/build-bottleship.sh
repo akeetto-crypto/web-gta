@@ -38,14 +38,13 @@ node --input-type=module <<'NODE'
   html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
   const htmlLines = html.split("\n");
   const keptLines = [];
-  let skippingFontStylesheet = false;
-  for (const line of htmlLines) {
+  for (let i = 0; i < htmlLines.length; i++) {
+    const line = htmlLines[i];
     if (line.includes("fonts.googleapis.com") || line.includes("fonts.gstatic.com")) {
-      if (!line.trim().endsWith("/>")) skippingFontStylesheet = true;
-      continue;
-    }
-    if (skippingFontStylesheet) {
-      if (line.trim() === "/>") skippingFontStylesheet = false;
+      if (line.trim().startsWith('href="')) {
+        if (keptLines.at(-1)?.trim() === "<link") keptLines.pop();
+        while (i < htmlLines.length && htmlLines[i].trim() !== "/>") i++;
+      }
       continue;
     }
     keptLines.push(line);
