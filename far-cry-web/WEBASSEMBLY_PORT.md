@@ -2,11 +2,23 @@
 
 ## Decision
 
-Use the NearChuckle CryEngine 1 port as the native engine base. Keep the existing GMV/WebGL2 viewer as a separate fallback and asset-inspection tool; do not extend it into a replacement FPS engine.
+**New priority: evaluate BottleShip first.** Its upstream compatibility matrix already lists Far Cry as playable in the browser, so it may save us from porting CryEngine ourselves. Use NearChuckle's GLES renderer as the fallback if BottleShip cannot be adapted to iPhone Safari. Keep the existing GMV/WebGL2 viewer as a separate asset-inspection tool; do not extend it into a replacement FPS engine.
 
 Primary target: iPhone 14 Safari, with desktop browsers as the development/debug target.
 
 ## What already exists upstream
+
+### BottleShip — new primary candidate
+
+BottleShip is an Apache-2.0 browser runtime that executes original x86 Windows games and reimplements Win32, Direct3D 3–9 and DirectSound using WebAssembly, WebGPU and WebAudio. Its upstream compatibility matrix explicitly lists **Far Cry — playable**; its release notes also list Far Cry among titles brought into gameplay. This is the closest match to our goal because it already runs the original Windows game rather than just parsing CryEngine assets.
+
+- https://github.com/jenissimo/bottleship
+- https://github.com/jenissimo/bottleship/blob/main/docs/compatibility.md
+- https://github.com/jenissimo/bottleship/releases
+
+A third-party Far Cry page says its build uses BottleShip but labels it desktop-only. We should not assume that hosted page is the official BottleShip site or that its Far Cry build works on iPhone.
+
+### NearChuckle — fallback candidate
 
 The NearChuckle Android Edition repository contains a working SDL3 + OpenGL ES 3.0 renderer port:
 
@@ -25,7 +37,7 @@ Upstream references:
 
 ## Browser port strategy
 
-Target the existing GLES 3.0 renderer through Emscripten, not the Android APK and not the desktop OpenGL renderer.
+First test BottleShip's existing Far Cry runtime and its WebGPU requirements on iPhone 14 Safari. If mobile support is blocked by its browser/runtime assumptions, continue with the NearChuckle GLES 3.0 renderer through Emscripten, not the Android APK and not the desktop OpenGL renderer.
 
 Expected stack:
 - Emscripten / WebAssembly
@@ -48,10 +60,10 @@ SDL3 has an Emscripten build path and can create an OpenGL ES 3.0 context when W
 
 ## Milestones
 
-### W0 — Emscripten viability probe
-- Build a tiny SDL3 + WebGL2 test page using the current Emscripten SDK.
-- Confirm WebGL2 context creation and frame presentation in desktop Safari/Chrome and iPhone Safari.
-- Confirm the deployed Vite app can serve the generated `.wasm`, `.js` and `.data` files with correct MIME types.
+### W0 — iPhone browser capability probe
+- Check WebGPU adapter/device creation, WebGPU canvas presentation, `SharedArrayBuffer` and `crossOriginIsolated` in iPhone Safari.
+- Test a minimal BottleShip build on iPhone 14 and desktop Chromium.
+- If BottleShip's WebGPU/pthread requirements fail on iPhone, run the SDL3 + WebGL2 Emscripten probe in `wasm-probe/` as the fallback.
 
 ### W1 — Engine compile
 - Build NearChuckle's `XRenderGLES` and engine modules with `emcmake`.
@@ -83,4 +95,4 @@ Do not call this a playable browser port until all of these are true:
 
 ## Current status
 
-Research and architecture decision complete. No WebAssembly engine build has been produced yet. The current GMV viewer remains the only browser implementation until W0/W1 are built and tested.
+Research and architecture decision complete. BottleShip is the first engine candidate because upstream marks Far Cry playable; iPhone compatibility is not yet verified. NearChuckle remains the WebGL2 fallback. No full game runtime has been integrated into this project yet.
