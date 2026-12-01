@@ -282,7 +282,15 @@ export class ScmPedPool<Ped>{
  createSnapshot():ScmPedPoolSnapshot{
   const pool=this.pool.createSnapshot();
   const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value)) as T;
-  const peds=[...this.said].map(([handle,state])=>({handle,state:clone(state)}));
+  const peds=[...this.said].map(([handle,state])=>{
+   const saved=clone(state),entity=this.pool.entity(handle);
+   if(entity){
+    saved.health=this.host.healthOf(entity);saved.dead=saved.health<=0;
+    saved.armour=this.host.armourOf?.(entity)??saved.armour;
+    if(!saved.ride){saved.position={...this.host.positionOf(entity)};saved.heading=this.host.headingOf(entity);}
+   }
+   return {handle,state:saved};
+  });
   requireAsset(peds.length===pool.records.length&&pool.records.every(record=>peds.some(ped=>ped.handle===record.handle)),'Script ped handle table is inconsistent.');
   return {version:1,pool,peds};
  }
