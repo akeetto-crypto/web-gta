@@ -34,14 +34,14 @@ import {GARAGE_DOOR_REACH,garageCentre,garageDoorHeight,garageDoorPose,type ScmG
 import {globalSoundLevel,type SoundQuietEvent} from '../ped/nativeSoundEvents';
 import {RANDOM_SAMPLE_MAX} from '../engine/nativeRandomRange';
 import {findZone,worldZoneAt,type WorldZones} from '../assets/worldZones';
-import {ScmVehiclePool} from './ScmVehiclePool';
-import {ScmPedPool,type ScmPedProofs} from './ScmPedPool';
+import {ScmVehiclePool,type ScmVehiclePoolSnapshot} from './ScmVehiclePool';
+import {ScmPedPool,type ScmPedProofs,type ScmPedPoolSnapshot} from './ScmPedPool';
 import {NativePedGroup,LEADER_MEM_ID} from '../ped/nativePedGroup';
 import {findClosestStraightRoad,findNodeCoorsForScript,findNodeCoorsForScriptBetween,findNodeOrientationForCarPlacement,findNthNodeClosestToCoors} from './nativeScriptCarNodes';
 import type {PathArea,PathNode} from '../assets/pathNodes';
 import {MAX_DECISION_CHOICES,type DecisionChoice} from '../ped/nativeDecisionMaker';
 import {PED_SIGHT_TARGET_RAISE,pedSightAngleAndRange} from '../ped/nativePedSight';
-import {isMissionObjectType,type ScmObject} from '../engine/ScmObjects';
+import {isMissionObjectType,type ScmObject,type ScmObjectsSnapshot} from '../engine/ScmObjects';
 import {BLIP_CAR,BLIP_CHAR,BLIP_CONTACT_POINT,BLIP_DISPLAY_BLIPONLY,BLIP_DISPLAY_BOTH,BLIP_DISPLAY_MARKERONLY,BLIP_FLAG_THREAT,BLIP_FLAG_UNK,BLIP_NONE,BLIP_OBJECT,BLIP_PICKUP,BLIP_SPOTLIGHT} from '../engine/ScmRadar';
 import {MODE_ATTACHCAM,MODE_FIXED} from '../engine/ScmCamera';
 import {HUD_COLOURS,HUD_COLOUR_BLUE,HUD_COLOUR_RED,radarTraceColour,radarTraceRgb} from '../ui/nativeHudColours';
@@ -82,6 +82,10 @@ const STAT_CITY_UNLOCKED=181;
 /** MI_NEVADA, whose radar cone floats higher above its box. */
 const MODEL_NEVADA=553;
 
+/** The SCM-owned entity layer. World physics/render entities and ScmGameState remain separate snapshot layers. */
+export interface ScmMissionEntitySnapshot {
+ version:1;vehicles:ScmVehiclePoolSnapshot;peds:ScmPedPoolSnapshot;objects:ScmObjectsSnapshot;
+}
 /** What the browser can answer for the script while it runs its opening. */
 /** eScriptedTaskStatus and the scripts' FINISHED_TASK. */
 const TASK_EVENT_ASSOCIATED=0,TASK_TASK_ASSOCIATED=1,FINISHED_TASK=7;
@@ -4872,6 +4876,18 @@ export class ScmMission {
  }
  /** The objects the script has made, for a host to draw where the runtime says they are. */
  scriptObjects(){return this.runtime.game.objects.all;}
+ /** Capture the script-owned ped, vehicle and object handle layers at a stable frame boundary. */
+ createEntitySnapshot():ScmMissionEntitySnapshot{
+  return {version:1,vehicles:this.vehicles.createSnapshot(),peds:this.peds.createSnapshot(),objects:this.runtime.game.objects.createSnapshot()};
+ }
+ /** Restore vehicles before peds because seated and attached peds refer to vehicle handles. */
+ async restoreEntitySnapshot(snapshot:ScmMissionEntitySnapshot){
+  requireAsset(snapshot.version===1,'Unsupported SCM entity snapshot version.');
+  await this.vehicles.restoreSnapshot(snapshot.vehicles);
+  await this.peds.restoreSnapshot(snapshot.peds);
+  this.runtime.game.objects.restoreSnapshot(snapshot.objects);
+ }
+
  /** The cars the script has made, which outlive any one command. */
  readonly vehicles:ScmVehiclePool<unknown>;
  /** The peds the script has made. */
