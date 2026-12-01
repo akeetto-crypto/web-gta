@@ -87,12 +87,12 @@ export class ScmEntityPool<Entity>{
  private settleInto(record:PooledEntity<Entity>,spawn:()=>Promise<Entity|undefined>){
   record.making=spawn().then(entity=>{
    record.settled=true;
-   if(!entity){record.failed=true;return;}
+   if(!entity){record.failed=true;record.adopted=false;return;}
    if(record.deleted){this.host.remove(entity);return;}
    record.entity=entity;
    for(const action of record.pending)action(entity);
    record.pending.length=0;
-  }).catch(()=>{record.settled=true;record.failed=true;});
+  }).catch(()=>{record.settled=true;record.failed=true;record.adopted=false;});
  }
  /** The entity once its making has settled: at once for one already made, nothing for one that failed or has gone. */
  async whenSettled(handle:number):Promise<Entity|undefined>{
