@@ -11,7 +11,7 @@ export class FullSaveStore {
  private open():Promise<IDBDatabase>{
   if(!this.factory)return Promise.reject(new Error('IndexedDB is unavailable.'));
   if(this.database)return this.database;
-  this.database=new Promise((resolve,reject)=>{
+  this.database=new Promise<IDBDatabase>((resolve,reject)=>{
    const request=this.factory!.open(DATABASE,VERSION);
    request.onupgradeneeded=()=>{
     const db=request.result;
@@ -21,7 +21,7 @@ export class FullSaveStore {
    request.onerror=()=>reject(request.error??new Error('Could not open save database.'));
    request.onblocked=()=>reject(new Error('Save database upgrade is blocked by another tab.'));
   }).catch(error=>{this.database=undefined;throw error;});
-  return this.database;
+  return this.database!;
  }
  async save(slot:number,snapshot:ScmMissionExecutionSnapshot):Promise<boolean>{
   if(!validSlot(slot))throw new RangeError('Invalid full-save slot.');
