@@ -81,7 +81,7 @@ node --input-type=module -e '
       }
     }
   };
-  fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2) + "\\n");
+  fs.writeFileSync(overridesPath, JSON.stringify(overrides, null, 2) + "\n");
 
   const manifestPath = "public/manifest.webmanifest";
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
