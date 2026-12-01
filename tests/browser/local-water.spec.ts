@@ -77,7 +77,7 @@ test('the camera-range patch carries CalculateWavesOnlyForCoordinate displacemen
 
 test('native water adds a restrained timecycle sky reflection and sun glint',async({page})=>{
  await page.goto('/models.html');const result=await page.evaluate(async()=>{
-  const T=await import('/node_modules/three/build/three.module.js'),{LocalWater}=await import('/src/render/LocalWater.ts');
+  const tp='/node_modules/three/build/three.module.js',wp='/src/render/LocalWater.ts';const T=await import(tp),{LocalWater}=await import(wp);
   const scene=new T.Scene(),water=new LocalWater(scene);water.load('0 0 0 0 0 0 0 20 0 0 0 0 0 0 0 20 0 0 0 0 0 20 20 0 0 0 0 0 1','reflection.dat');
   const camera=new T.PerspectiveCamera(60,1,.1,30);camera.position.set(0,1,5);camera.lookAt(0,0,0);
   const renderer=new T.WebGLRenderer();renderer.setSize(128,128);const gl=renderer.getContext();
