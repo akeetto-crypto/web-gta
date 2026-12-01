@@ -38,8 +38,7 @@ const viewer = new ModelViewer(canvas);
 viewer.options.grid = false;
 viewer.start();
 
-let folderArchive: Archive | null = null;
-let levelEntries: ArchiveEntry[] = [];
+let levelSources: Array<{ archive: Archive; entry: ArchiveEntry }> = [];
 let currentModel: Model | null = null;
 let lastFrame = performance.now();
 const held = new Set<string>();
@@ -70,12 +69,33 @@ async function ingestFiles(input: FileList | File[]) {
   fileList.textContent = `${files.length.toLocaleString('ru')} файлов · ${(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1)} МБ`;
   busy('Индексация игровых файлов…');
   try {
-    folderArchive = await session.addFolderAsync(files);
-    const paks = files.filter((f) => /\.pak$/i.test(f.name));
-    if (paks.length) { busy(`Открытие PAK-архивов: ${paks.length}…`); await session.addArchives(paks); }
-    showLevels(folderArchive);
-    if (!levelEntries.length) {
-      const models = files.filter((f) => /\.(cgf|cga)$/i.test(f.name));
+    const zipFiles = files.filter((f) => /\\.zip$/i.test(f.name));
+    const looseFiles = files.filter((f) => !zipFiles.includes(f));
+    if (looseFiles.length) await session.addFolderAsync(looseFiles);
+    if (zipFiles.length) {
+      busy(`Открытие ZIP-пакетов: ${zipFiles.length}…`);
+      await session.addArchives(zipFiles);
+      // A single ZIP bundle can carry the level files and the original PAK archives for iPhone upload.
+      const nestedPaks: BlobFile[] = [];
+      for (const zip of zipFiles) {
+        const archive = session.archives.find((a) => a.name === zip.name);
+        if (!archive) continue;
+        for (const entry of archive.entries.filter((e) => /\\.pak$/i.test(e.path))) {
+          const bytes = await archive.read(entry);
+          const basename = entry.path.split('/').pop() || 'game.pak';
+          nestedPaks.push(new File([bytes], basename, { type: 'application/octet-stream' }) as BlobFile);
+        }
+      }
+      const loosePaks = looseFiles.filter((f) => /\\.pak$/i.test(f.name));
+      const allPaks = [...loosePaks, ...nestedPaks];
+      if (allPaks.length) { busy(`Открытие PAK-архивов: ${allPaks.length}…`); await session.addArchives(allPaks); }
+    } else {
+      const paks = looseFiles.filter((f) => /\\.pak$/i.test(f.name));
+      if (paks.length) { busy(`Открытие PAK-архивов: ${paks.length}…`); await session.addArchives(paks); }
+    }
+    showLevels(session.archives);
+    if (!levelSources.length) {
+      const models = looseFiles.filter((f) => /\\.(cgf|cga)$/i.test(f.name));
       if (models.length) { const model = await session.loadModel(models); if (model) await displayModel(model, 'MODEL PREVIEW'); }
     }
   } catch (error) {
@@ -83,7 +103,6 @@ async function ingestFiles(input: FileList | File[]) {
     hintEl.textContent = message.slice(0, 130); setStatus('RESOURCE ERROR', true);
   } finally { done(); }
 }
-
 async function displayModel(model: Model, label: string) {
   currentModel = model; viewer.setModel(model); viewer.options.grid = false;
   const count = model.meshes.length; setProgress('Загрузка текстур', 0, count);
@@ -108,12 +127,12 @@ async function displayModel(model: Model, label: string) {
 }
 
 async function loadSelectedLevel() {
-  if (!folderArchive) return;
-  const entry = levelEntries.find((e) => e.path === levelSelect.value);
-  if (!entry) return;
+  const source = levelSources[Number(levelSelect.value)];
+  if (!source) return;
+  const { archive, entry } = source;
   busy(`Загрузка уровня ${entry.path}…`); setStatus('BUILDING LEVEL'); hintEl.textContent = 'СБОРКА ЛАНДШАФТА И ОБЪЕКТОВ';
   try {
-    const model = await session.loadModel([folderArchive.fileOf(entry)]);
+    const model = await session.loadModel([archive.fileOf(entry)]);
     if (!model) throw new Error(session.lastFailure?.error ?? 'Не удалось прочитать уровень');
     await displayModel(model, entry.path);
   } catch (error) {
