@@ -441,6 +441,17 @@ export class WorldFleet {
   * removal, engine off and abandoned. Unlike the traffic spawn it does not refuse a spot that is taken: the original
   * clears the space with CTheScripts::ClearSpaceForMissionEntity rather than declining to make the car. */
  /** Restore the player's occupied ordinary car without running ClearSpaceForMissionEntity or changing its saved transform. */
+ /** Reuse a world car already present at the saved transform when an SCM handle had adopted it. */
+ async resolveScriptVehicle(model:number|string,position:{x:number;y:number;z:number},_heading:number){
+  if(typeof model!=='number')return undefined;
+  let best:WorldCar|undefined,bestDistance=1.5*1.5;
+  for(const car of this.cars){
+   if(car.disposed||car.modelId!==model)continue;
+   const p=car.body.translation(),dx=p.x-position.x,dy=p.y-position.y,dz=p.z-position.z,distance=dx*dx+dy*dy+dz*dz;
+   if(distance<bestDistance){best=car;bestDistance=distance;}
+  }
+  return best;
+ }
  async restorePlayerVehicle(snapshot:WorldCarSnapshot){
   requireFleetAsset(snapshot.occupied&&!snapshot.missionCar,'Only an occupied non-mission car can be restored by the world-fleet player-vehicle layer.');
   const catalog=await this.catalogReady;
