@@ -11,6 +11,8 @@ export interface ScmPedProofs{bullet:boolean;fire:boolean;explosion:boolean;coll
 export interface ScmPedPoolHost<Ped>{
  /** Build the ped the script asked for, or nothing when it cannot be made. */
  spawn(pedType:number,model:number|string,position:{x:number;y:number;z:number}):Promise<Ped|undefined>;
+ /** Reuse a world ped with the same stable model and transform when restoring an adopted handle. */
+ resolve?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<Ped|undefined>;
  /** CPopulation::AddPedInCar: the ped is made in a seat of a car rather than on the ground, so it never walks
   * and answers for where it is from the car it rides. */
  spawnInCar(pedType:number,model:number|string,vehicle:number,seat:number|'driver'):Promise<Ped|undefined>;
