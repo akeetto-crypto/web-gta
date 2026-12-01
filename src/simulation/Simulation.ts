@@ -163,9 +163,9 @@ export class Simulation {
  }
  /** Restore CJ before scripts resume, retaining the already-created Rapier controller and world adapters. */
  restoreSnapshot(snapshot:SimulationSnapshot){
-  const finite=(v:Vec3)=>[v?.x,v?.y,v?.z].every(Number.isFinite);
+  const finite=(v:Vec3)=>[v?.x,v?.y,v?.z].every(Number.isFinite),finite2=(v:{x:number;z:number})=>[v?.x,v?.z].every(Number.isFinite);
   requireSimulationAsset(snapshot.version===1&&finite(snapshot.player.position)&&finite(snapshot.player.previous)&&
-   finite(snapshot.player.swimVel)&&finite(snapshot.player.jumpMomentum)&&finite(snapshot.body.translation)&&
+   finite2(snapshot.player.swimVel)&&finite2(snapshot.player.jumpMomentum)&&finite(snapshot.body.translation)&&
    finite(snapshot.body.linearVelocity)&&finite(snapshot.body.angularVelocity)&&
    [snapshot.body.rotation?.x,snapshot.body.rotation?.y,snapshot.body.rotation?.z,snapshot.body.rotation?.w].every(Number.isFinite),
    'Invalid simulation snapshot vectors.');
