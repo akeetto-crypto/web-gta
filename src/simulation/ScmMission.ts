@@ -792,6 +792,7 @@ export interface ScmMissionWorld {
  /** Where the player's vehicle of any kind is and how it lies: native position, axes and CPlaceable::GetHeading in degrees. */
  playerVehiclePose?():{position:{x:number;y:number;z:number};right:{x:number;y:number;z:number};forward:{x:number;y:number;z:number};up:{x:number;y:number;z:number};heading:number}|undefined;
  spawnScriptVehicle(model:number|string,position:{x:number;y:number;z:number},heading:number,componentsToUse?:readonly [number,number]):Promise<unknown>;
+ resolveScriptVehicle?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<unknown|undefined>;
  placeScriptVehicle(car:unknown,position:{x:number;y:number;z:number},heading:number):void;
  /** Fx_c::AddSparks (g_fx), native: the point, the unit direction, its force, the count, no spread across, prt_spark_2,
   * spread 0.4 and life 1 as ADD_SPARKS gives them. */
@@ -3248,6 +3249,7 @@ export class ScmMission {
   },SCRIPT_PED_FIRST_HANDLE);
   this.vehicles=new ScmVehiclePool<unknown>({
    spawn:(model,position,heading)=>this.world.spawnScriptVehicle(model,position,heading),
+   resolve:(model,position,heading)=>this.world.resolveScriptVehicle?.(model,position,heading),
    place:(car,position,heading)=>{this.world.placeScriptVehicle(car,position,heading);},
    positionOf:car=>this.world.scriptVehiclePosition(car),
    headingOf:car=>this.world.scriptVehicleHeading(car),
