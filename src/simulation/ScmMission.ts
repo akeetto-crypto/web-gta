@@ -399,6 +399,7 @@ export interface ScmMissionWorld {
  /* The peds a script creates. As with the cars, the browser cannot build one inside the command, so the host
   * is asked and the pool holds the handle until the model is loaded. */
  spawnScriptPed(pedType:number,model:number|string,position:{x:number;y:number;z:number}):Promise<unknown>;
+ resolveScriptPed?(model:number|string,position:{x:number;y:number;z:number},heading:number):Promise<unknown|undefined>;
  /** CPopulation::AddPedInCar: the ped starts in a seat of a car the script already made, and rides there. */
  spawnScriptPedInCar(pedType:number,model:number|string,car:unknown,seat:number|'driver'):Promise<unknown>;
  /** The same with the occupation CPopulation::ChooseCivilianOccupationForVehicle would have picked for that car. */
@@ -3219,6 +3220,7 @@ export class ScmMission {
     const wait=this.nextPedWaitsForCollision;
     return this.world.spawnScriptPed(pedType,this.pedModel(model),position).then(ped=>{if(ped&&wait)this.world.scriptPedWaitForCollision?.(ped);return ped;});
    },
+   resolve:(model,position,heading)=>this.world.resolveScriptPed?.(this.pedModel(model),position,heading),
    // A ped made in a car the browser is still building waits for the car.
    spawnInCar:async(pedType,model,vehicle,seat)=>this.world.spawnScriptPedInCar(pedType,this.pedModel(model),await this.vehicleOrPlayer(vehicle),seat),
    spawnRandomInCar:async(vehicle,seat)=>this.world.spawnScriptRandomPedInCar(await this.vehicleOrPlayer(vehicle),seat),
