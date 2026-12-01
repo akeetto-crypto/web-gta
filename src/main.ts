@@ -4515,7 +4515,8 @@ async function boot() {
         }
         progression.tick(step);
   fullSaveElapsed+=step;
-  if(fullSaveElapsed>=10){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
+  // Full execution snapshots are CPU-heavy; limit background serialization to once per minute.
+  if(fullSaveElapsed>=60){fullSaveElapsed=0;if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Periodic full save failed',error));}
    catch(error){console.warn('Periodic full save skipped',error);}}}
         carEntry.drivingSkill=progression.drivingSkill;
         if(entryExits&&importedScene&&!interiorTransfer){
