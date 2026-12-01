@@ -18,11 +18,11 @@ app.innerHTML = `
       <div class="panel-head"><div><small class="eyebrow">ИГРОВОЙ МИР · ЭТАП 1</small><h1>Загрузка оригинального уровня</h1></div><span class="chip">CRYENGINE 1</span></div>
       <p>Выберите папку установленной Far Cry. Загрузчик индексирует игровые файлы, открывает PAK-архивы и собирает сцену из оригинального ландшафта, воды, объектов и растительности.</p>
       <div class="actions"><label class="file-button primary" for="folder">ВЫБРАТЬ ПАПКУ FAR CRY</label><label class="file-button secondary" for="files">ВЫБРАТЬ ФАЙЛЫ ВРУЧНУЮ</label></div>
-      <input id="folder" type="file" webkitdirectory directory multiple /><input id="files" type="file" multiple accept=".cry,.pak,.cgf,.cga,.caf,.cal,.dds,.xml,.lyr" />
+      <input id="folder" type="file" webkitdirectory directory multiple /><input id="files" type="file" multiple accept=".zip,.cry,.pak,.cgf,.cga,.caf,.cal,.dds,.xml,.lyr" />
       <div class="selection hidden" id="levelChooser"><label for="levelSelect">НАЙДЕННЫЕ УРОВНИ</label><select id="levelSelect"></select><button class="load-button" id="loadLevel">ЗАГРУЗИТЬ УРОВЕНЬ</button></div>
       <div class="progress-wrap hidden" id="progressWrap"><div class="progress-track"><div id="progressBar"></div></div><span id="progressText"></span></div>
       <div class="file-list" id="fileList">Игровые файлы не выбраны</div>
-      <div class="footnote">Ресурсы остаются в браузере и не отправляются на сервер. Используйте файлы собственной легальной копии игры. На iPhone выберите доступные игровые файлы вручную; для полной сцены нужны .cry, соответствующий level.pak и архивы Objects/Textures.</div>
+      <div class="footnote">Ресурсы остаются в браузере и не отправляются на сервер. Используйте файлы собственной легальной копии игры. На iPhone можно загрузить ZIP-пакет с ресурсами или выбрать файлы вручную; для полной сцены нужны .cry, level.pak и архивы Objects/Textures.</div>
       <div class="engine-info">Используется специализированный WebGL2-рендерер GMV с поддержкой форматов CryEngine 1.</div>
     </section>
   </main>`;
