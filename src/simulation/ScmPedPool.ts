@@ -60,7 +60,7 @@ export interface ScriptPed{pedType:number;model?:number|string;position:{x:numbe
  keepTask?:boolean;
  /** What the script set on the ped that the browser keeps on its body, so that the body built when the ped gets in or
   * out of a car carries it on: CPed is one object in SA, in its car or out of it. */
- accuracy?:number;shootingRate?:number;invulnerable?:boolean;proofs?:ScmPedProofs;
+ accuracy?:number;shootingRate?:number;invulnerable?:boolean;proofs?:ScmPedProofs;carried?:unknown;
  /** The weapon GIVE_WEAPON_TO_CHAR gave it (a browser ped carries one), which it still holds out of the car. */
  weapon?:{type:number;ammo:number}}
 /** ePedType, of which only these two are female. */
@@ -288,6 +288,7 @@ export class ScmPedPool<Ped>{
     saved.health=this.host.healthOf(entity);saved.dead=saved.health<=0;
     saved.armour=this.host.armourOf?.(entity)??saved.armour;
     if(!saved.ride){saved.position={...this.host.positionOf(entity)};saved.heading=this.host.headingOf(entity);}
+    if(this.host.carried)saved.carried=clone(this.host.carried(entity));
    }
    return {handle,state:saved};
   });
@@ -326,6 +327,7 @@ export class ScmPedPool<Ped>{
    if(s.proofs)this.host.setProofs(entity,{...s.proofs});
    if(s.animGroup)this.host.setAnimGroup?.(entity,s.animGroup);
    if(s.weapon)this.host.giveWeapon?.(entity,s.weapon.type,s.weapon.ammo);
+   if(s.carried!==undefined)this.host.carry?.(entity,clone(s.carried));
    if(s.dead)this.host.kill(entity);
    return entity;
   });
