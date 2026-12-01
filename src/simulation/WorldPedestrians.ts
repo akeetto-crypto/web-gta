@@ -1648,6 +1648,18 @@ export class WorldPedestrians {
  private nearestNode(position:{x:number;z:number}){return this.closestNode(position,Number.POSITIVE_INFINITY);}
   /** Living on-foot pedestrians as wading walkers for foot splashes (stable keys). */
   walkers(){return this.people.filter(p=>p.health>0&&p.down===0).map(p=>({key:p as object,position:{...p.actor.player.position},speed:p.actor.player.speed,grounded:true}));}
+
+  /** Resolve an adopted SCM ped handle to a world ped already recreated at its saved model and position. */
+  resolveScriptPed(modelRef:number|string,position:{x:number;y:number;z:number},_heading:number){
+   let best:Pedestrian|undefined,bestDistance=1.5*1.5;
+   for(const ped of this.people){
+    if(ped.modelRef!==modelRef)continue;
+    const p=ped.actor.player.position,dx=p.x-position.x,dy=p.y-position.y,dz=p.z-position.z,distance=dx*dx+dy*dy+dz*dz;
+    if(distance<bestDistance){best=ped;bestDistance=distance;}
+   }
+   return Promise.resolve(best);
+  }
+
   /** A driver dragged out or leaving a car becomes a street ped that flees (the usual decision-maker response to EVENT_DRAGGED_OUT_CAR). */
   /** A driver put out of his car. `flee` is CTaskComplexSmartFleeEntity from the car (its stopped position, `safe`
    * units); without it the ped runs 8 s from the jacking. */
