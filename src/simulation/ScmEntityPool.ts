@@ -35,7 +35,6 @@ export class ScmEntityPool<Entity>{
  createSnapshot():ScmEntityPoolSnapshot{
   const records=[...this.records.values()];
   requireAsset(records.every(r=>r.settled&&r.pending.length===0),'Cannot snapshot script entities while they are being created.');
-  requireAsset(records.every(r=>!r.adopted),'Cannot snapshot adopted world entities until the world entity registry has stable restore identifiers.');
   return {version:1,next:this.next,records:records.map(r=>({handle:r.handle,failed:r.failed,noLongerNeeded:r.noLongerNeeded,adopted:r.adopted}))};
  }
  /** Rebuild handles in their original order; the caller supplies the model-specific asynchronous spawn. */
@@ -45,14 +44,14 @@ export class ScmEntityPool<Entity>{
   const seen=new Set<number>();
   for(const r of snapshot.records){
    requireAsset(Number.isInteger(r.handle)&&r.handle>0&&!seen.has(r.handle),'Invalid or duplicate script entity handle.');
-   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean'&&r.adopted===false,'Invalid script entity flags.');
+   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean'&&typeof r.adopted==='boolean'&&(!r.failed||!r.adopted),'Invalid script entity flags.');
    seen.add(r.handle);
   }
   requireAsset(snapshot.next>Math.max(0,...seen),'Script entity handle cursor precedes a live handle.');
   this.next=snapshot.next;
   const jobs:Promise<void>[]=[];
   for(const saved of snapshot.records){
-   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,adopted:false,pending:[]};
+   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,adopted:saved.adopted,pending:[]};
    this.records.set(saved.handle,record);
    if(saved.failed){record.settled=true;record.failed=true;}
    else this.settleInto(record,()=>spawn(saved.handle));
