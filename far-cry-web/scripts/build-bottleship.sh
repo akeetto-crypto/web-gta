@@ -59,7 +59,8 @@ node --input-type=module -e '
     ["Bottle<b>Ship</b>", "FAR <b>CRY</b>"],
     ["Run classic Windows games in your browser.", "Original Far Cry · powered by BottleShip"],
     ["Turn classic Windows games into browser-playable packages.", "Play the original Far Cry in your browser."],
-    ["Drop a GOG installer, a folder, a ZIP, or a .wgb file. BottleShip runs it locally with\n            WebAssembly + WebGPU — nothing is uploaded.", "Import your own Far Cry GOG offline installer or a .wgb bundle. The game is processed locally with WebAssembly + WebGPU; nothing is uploaded."],
+    ["Drop a GOG installer, a folder, a ZIP, or a .wgb file. BottleShip runs it locally with", "Import your own Far Cry GOG offline installer or a .wgb bundle. The game is processed locally with"],
+    ["WebAssembly + WebGPU — nothing is uploaded.", "WebAssembly + WebGPU; nothing is uploaded."],
     ["+ Add your first game", "+ Import Far Cry"]
   ];
   for (const [before, after] of replacements) {
