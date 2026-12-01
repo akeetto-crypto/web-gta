@@ -71,6 +71,16 @@ export interface Controls { x: number; y: number; sprint: boolean; walk?: boolea
   cameraPitch?: number }
 /** Renderer height below which the player has left the world (no San Andreas ground lies under -50). */
 export const WORLD_FLOOR_Y = -100;
+
+/** Serializable player and simulation-clock state, separate from streamed world entities and the Rapier world. */
+export interface SimulationSnapshot {
+ version:1;player:Simulation['player'];
+ body:{translation:Vec3;rotation:{x:number;y:number;z:number;w:number};linearVelocity:Vec3;angularVelocity:Vec3;enabled:boolean};
+ timeMinutes:number;weekDay:number;money:number;respawn:Vec3;deathRemaining:number;airSpeed:number;
+ jumpGlide?:{invalidClimb:boolean;pushMs:number;pushFrame?:number;climbJump:number};
+ animationMovement:Simulation['animationMovement'];lastMove:{hits:number[];velocity:{x:number;z:number}};
+}
+
 export class Simulation {
   /** World streaming may follow a remote-controlled vehicle while the player's own body stays put. */
   streamingFocus?:()=>Vec3|undefined;
@@ -138,6 +148,44 @@ export class Simulation {
    * A host with streamed terrain answers; without one everything counts as loaded. */
   collisionLoaded?:(x:number,z:number)=>boolean;
   readonly imported = true;
+
+ /** Capture CJ's live movement, vitals, body transform, clock and respawn state. */
+ createSnapshot():SimulationSnapshot{
+  const t=this.playerBody.translation(),q=this.playerBody.rotation(),v=this.playerBody.linvel(),w=this.playerBody.angvel();
+  const player={...this.player,position:{...this.player.position},previous:{...this.player.previous},swimVel:{...this.player.swimVel},
+   jumpMomentum:{...this.player.jumpMomentum},tilt:this.player.tilt?{...this.player.tilt}:undefined};
+  return {version:1,player,body:{translation:{x:t.x,y:t.y,z:t.z},rotation:{x:q.x,y:q.y,z:q.z,w:q.w},
+   linearVelocity:{x:v.x,y:v.y,z:v.z},angularVelocity:{x:w.x,y:w.y,z:w.z},enabled:this.playerBody.isEnabled()},
+   timeMinutes:this.timeMinutes,weekDay:this.weekDay,money:this.money,respawn:{...this.respawn},deathRemaining:this.deathRemaining,
+   airSpeed:this.airSpeed,jumpGlide:this.jumpGlide?{...this.jumpGlide}:undefined,
+   animationMovement:this.animationMovement?{requested:{...this.animationMovement.requested},applied:{...this.animationMovement.applied}}:null,
+   lastMove:{hits:[...this.lastMove.hits],velocity:{...this.lastMove.velocity}}};
+ }
+ /** Restore CJ before scripts resume, retaining the already-created Rapier controller and world adapters. */
+ restoreSnapshot(snapshot:SimulationSnapshot){
+  const finite=(v:Vec3)=>[v?.x,v?.y,v?.z].every(Number.isFinite);
+  requireSimulationAsset(snapshot.version===1&&finite(snapshot.player.position)&&finite(snapshot.player.previous)&&
+   finite(snapshot.player.swimVel)&&finite(snapshot.player.jumpMomentum)&&finite(snapshot.body.translation)&&
+   finite(snapshot.body.linearVelocity)&&finite(snapshot.body.angularVelocity)&&
+   [snapshot.body.rotation?.x,snapshot.body.rotation?.y,snapshot.body.rotation?.z,snapshot.body.rotation?.w].every(Number.isFinite),
+   'Invalid simulation snapshot vectors.');
+  requireSimulationAsset([snapshot.timeMinutes,snapshot.weekDay,snapshot.money,snapshot.deathRemaining,snapshot.airSpeed].every(Number.isFinite)&&
+   snapshot.timeMinutes>=0&&snapshot.timeMinutes<1440&&Number.isInteger(snapshot.weekDay)&&snapshot.weekDay>=1&&snapshot.weekDay<=7&&
+   finite(snapshot.respawn)&&snapshot.player.health>=0&&snapshot.player.health<=1000&&snapshot.player.armour>=0&&snapshot.player.armour<=1000,
+   'Invalid simulation snapshot values.');
+  requireSimulationAsset(typeof snapshot.body.enabled==='boolean'&&snapshot.lastMove.hits.every(Number.isInteger)&&
+   finite({x:snapshot.lastMove.velocity.x,y:0,z:snapshot.lastMove.velocity.z}),'Invalid simulation snapshot body state.');
+  Object.assign(this.player,snapshot.player,{position:{...snapshot.player.position},previous:{...snapshot.player.previous},
+   swimVel:{...snapshot.player.swimVel},jumpMomentum:{...snapshot.player.jumpMomentum},tilt:snapshot.player.tilt?{...snapshot.player.tilt}:undefined});
+  this.timeMinutes=snapshot.timeMinutes;this.weekDay=snapshot.weekDay;this.money=snapshot.money;this.respawn={...snapshot.respawn};
+  this.deathRemaining=snapshot.deathRemaining;this.airSpeed=snapshot.airSpeed;this.jumpGlide=snapshot.jumpGlide?{...snapshot.jumpGlide}:undefined;
+  this.animationMovement=snapshot.animationMovement?{requested:{...snapshot.animationMovement.requested},applied:{...snapshot.animationMovement.applied}}:null;
+  this.lastMove={hits:[...snapshot.lastMove.hits],velocity:{...snapshot.lastMove.velocity}};
+  this.playerBody.setTranslation(snapshot.body.translation,true);this.playerBody.setRotation(snapshot.body.rotation,true);
+  this.playerBody.setLinvel(snapshot.body.linearVelocity,true);this.playerBody.setAngvel(snapshot.body.angularVelocity,true);
+  this.playerBody.setEnabled(snapshot.body.enabled);this.playerBody.setNextKinematicTranslation(snapshot.body.translation);
+ }
+
   constructor() {
     this.world.timestep = 1 / 60;
     this.playerBody = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(SPAWN.x, SPAWN.y + 0.9, SPAWN.z));
