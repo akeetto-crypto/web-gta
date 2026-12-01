@@ -43,7 +43,9 @@ These headers are configured in `vercel.json` and are required for SharedArrayBu
 
 ## Import the full game
 
-Open the player at `/player/`, choose **Add game**, then import one of:
+Open the player at `/player/` and choose **Add game**. The GOG product ID `1207658750` has an initial override profile: Windows XP, 1024 × 768 × 32-bit and 512 MB guest RAM. This is a starting configuration and still needs testing against the exact installer and iPhone hardware.
+
+Supported inputs:
 
 - A supported GOG offline installer (select the setup EXE and every matching BIN part together, preserving their filenames).
 - A BottleShip `.wgb` bundle created from an installed copy of the game.
