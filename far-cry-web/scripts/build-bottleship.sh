@@ -23,7 +23,7 @@ git clone --depth 1 --branch "${REF}" --recurse-submodules https://github.com/je
 cd "${WORK}"
 
 # Build the player under /player/ so the Far Cry landing page can live at the site root.
-node --input-type=module -e '
+node --input-type=module <<'NODE'
   import fs from "node:fs";
   const configPath = "vite.config.ts";
   let config = fs.readFileSync(configPath, "utf8");
@@ -35,7 +35,7 @@ node --input-type=module -e '
   const htmlPath = "index.html";
   let html = fs.readFileSync(htmlPath, "utf8");
   html = html.replace("<title>BottleShip</title>", "<title>Far Cry — Web Edition</title>");
-  html = html.replace("content=\\"BottleShip\\" />", "content=\\"Far Cry\\" />");
+  html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
   const htmlLines = html.split("\n");
   const keptLines = [];
   let skippingFontStylesheet = false;
@@ -91,7 +91,7 @@ node --input-type=module -e '
   manifest.start_url = "/player/";
   manifest.scope = "/player/";
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-'
+NODE
 
 # The upstream public demo bundles are hosted separately by BottleShip.
 # Do not show broken /apps/*.wgb links on this self-hosted static build.
