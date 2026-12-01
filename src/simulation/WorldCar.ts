@@ -1817,7 +1817,7 @@ export class WorldCar {
   const body=this.car.body;body.setTranslation(snapshot.body.translation,true);body.setRotation(snapshot.body.rotation,true);
   body.setLinvel(snapshot.body.linearVelocity,true);body.setAngvel(snapshot.body.angularVelocity,true);body.setEnabled(snapshot.body.enabled);
   this.car.root.visible=this.scriptVisible;
-  this.sim.playerCollider.setEnabled(!this.occupied);this.sim.cameraExcludedBody=this.occupied?this.car.body:undefined;
+  if(this.occupied){this.sim.playerCollider.setEnabled(false);this.sim.cameraExcludedBody=this.car.body;}
  }
 
  private readonly disposers:(()=>void)[]=[];
