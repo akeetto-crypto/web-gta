@@ -165,6 +165,8 @@ test('SCM game-state snapshots round-trip typed stats, maps, sets, clocks and ke
  source.resprayForbidden.add(411);source.suppressedCarModels.add(520);
  source.fadeColour={red:17,green:29,blue:41};source.fadeTargetIsSplashScreen=true;
  source.route.push({x:1,y:2,z:3},{x:-4,y:5,z:-6});
+ const graph:Record<string,unknown>={value:7};graph.self=graph;graph.links=new Map([[graph,new Set([graph])]]);
+ (source as unknown as {snapshotTestGraph:unknown}).snapshotTestGraph=graph;
  const snapshot=JSON.parse(JSON.stringify(source.createSnapshot()));
  const restored=new ScmGameState();let externalSkill=73;
  restored.stats.bind(160,{get:()=>externalSkill,set:value=>{externalSkill=value;}});
@@ -175,5 +177,7 @@ test('SCM game-state snapshots round-trip typed stats, maps, sets, clocks and ke
  expect(restored.fadeColour).toEqual({red:17,green:29,blue:41});expect(restored.fadeTargetIsSplashScreen).toBe(true);
  expect(restored.route).toEqual([{x:1,y:2,z:3},{x:-4,y:5,z:-6}]);
  restored.stats.set(160,123);expect(externalSkill).toBe(123);
+ const restoredGraph=(restored as unknown as {snapshotTestGraph:{self:unknown;links:Map<unknown,Set<unknown>>}}).snapshotTestGraph;
+ expect(restoredGraph.self).toBe(restoredGraph);expect(restoredGraph.links.get(restoredGraph)?.has(restoredGraph)).toBe(true);
  expect(restored.createSnapshot()).toEqual(snapshot);
 });
