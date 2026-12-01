@@ -36,8 +36,11 @@ const GRAPHICS_GRADE = {
       #include <colorspace_fragment>
     }`
 };
-\nexport class GameRenderer {
-  readonly renderer: THREE.WebGLRenderer;\n  private composer: EffectComposer;\n  private gradePass: ShaderPass;
+
+export class GameRenderer {
+  readonly renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer;
+  private gradePass: ShaderPass;
   // The scene root never moves. With auto-update off it no longer forces every world matrix in the
   // tree to be recomputed each frame; moving objects still update their own subtrees.
   readonly scene = (() => { const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; return scene; })();
@@ -161,7 +164,11 @@ const GRAPHICS_GRADE = {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = false;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;\n    this.composer = new EffectComposer(this.renderer);\n    this.composer.addPass(new RenderPass(this.scene, this.camera));\n    this.gradePass = new ShaderPass(GRAPHICS_GRADE);\n    this.composer.addPass(this.gradePass);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.gradePass = new ShaderPass(GRAPHICS_GRADE);
+    this.composer.addPass(this.gradePass);
     this.lighting = new WorldLighting(this.scene);
     this.lighting.sunObstructed=(sun,camera)=>this.sim.sunObstructed(sun,camera);
     this.scene.add(this.nativeShadow.draw.mesh);
