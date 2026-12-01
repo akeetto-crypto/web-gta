@@ -1243,7 +1243,8 @@ async function boot() {
   const createFullSaveSnapshot=()=>{
    if(!mission)throw new Error('SCM mission is not ready to save.');
    const snapshot=mission.createExecutionSnapshot(),area=render.lighting.area;
-   snapshot.worldContext={area,enexStack:area>0&&entryExits?entryExits.stack.map(e=>entryExits!.pool.indexOf(e)).filter(i=>i>=0):[]};
+   snapshot.worldContext={area,enexStack:area>0&&entryExits?entryExits.stack.map(e=>entryExits!.pool.indexOf(e)).filter(i=>i>=0):[],
+    ...(fleet?.occupied&&!fleet.occupied.missionCar?{playerVehicle:fleet.occupied.createSnapshot()}:{})};
    return snapshot;
   };
   try{pendingExecutionSnapshot=await fullSaveStore.load(progressStorage?.activeSlot??1);}
@@ -7659,7 +7660,7 @@ async function boot() {
                // A failure here would leave the script silent, so it is reported rather than swallowed.
                if(pendingExecutionSnapshot){
                 restoringExecution=true;
-                try{if(savedTransferReady)await savedTransferReady;await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
+                try{if(savedTransferReady)await savedTransferReady;if(pendingExecutionSnapshot.worldContext?.playerVehicle){if(!fleet)throw new Error('Vehicle fleet is not ready.');worldCar=await fleet.restorePlayerVehicle(pendingExecutionSnapshot.worldContext.playerVehicle);}await mission.restoreExecutionSnapshot(pendingExecutionSnapshot);pendingExecutionSnapshot=undefined;restoredExecutionSnapshot=true;hud.menuMessage('Полное сохранение загружено.');}
                 catch(error){console.error('SCM execution restore failed',error);hud.menuMessage('Не удалось восстановить полный снимок. Загружено обычное состояние игры.');}
                 finally{restoringExecution=false;clock.reset();}
                }
