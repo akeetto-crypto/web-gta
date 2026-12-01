@@ -1240,7 +1240,7 @@ async function boot() {
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
-  if(progressStorage)hud.bindSaveSlots(progressStorage,slot=>progression.saveToSlot(slot),slot=>{if(!progression.save()){hud.message('Не удалось сохранить текущий прогресс. Загрузка отменена.',8000);return;}progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
+  if(progressStorage)hud.bindSaveSlots(progressStorage,slot=>progression.saveToSlot(slot),slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
