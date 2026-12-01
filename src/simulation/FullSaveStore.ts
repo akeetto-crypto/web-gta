@@ -49,7 +49,7 @@ export class FullSaveStore {
    const tx=db.transaction(STORE,'readonly'),request=tx.objectStore(STORE).getAll();
    request.onsuccess=()=>{
     const records=request.result as FullSaveRecord[],bySlot=new Map(records.map(record=>[record.slot,record]));
-    resolve([1,2,3].map(slot=>{const record=bySlot.get(slot);return {slot,exists:!!record,...record?{updatedAt:record.updatedAt}:{}};}));
+    resolve([1,2,3].map(slot=>{const record=bySlot.get(slot);return {slot,exists:!!record,...(record?{updatedAt:record.updatedAt}:{})};}));
    };
    request.onerror=()=>reject(request.error??new Error('Could not list full saves.'));
   });
