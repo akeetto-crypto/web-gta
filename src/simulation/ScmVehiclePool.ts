@@ -110,7 +110,7 @@ export class ScmVehiclePool<Car>{
   const cars=[...this.said].map(([handle,s])=>{
    const entity=this.pool.entity(handle);
    return {handle,model:s.model,position:entity?{...this.host.positionOf(entity)}:{...s.position},
-    heading:entity?this.host.headingOf(entity):s.heading,moved:entity?true:s.moved,...entity&&this.host.snapshot?{state:this.host.snapshot(entity)}:{}};
+    heading:entity?this.host.headingOf(entity):s.heading,moved:entity?true:s.moved,...(entity&&this.host.snapshot?{state:this.host.snapshot(entity)}:{})};
   });
   requireAsset(cars.length===pool.records.length&&pool.records.every(r=>cars.some(car=>car.handle===r.handle)),'Script car handle table is inconsistent.');
   return {version:1,pool,cars};
