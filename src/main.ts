@@ -1295,7 +1295,7 @@ async function boot() {
    progression.save();
    if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
     catch(error){console.warn('Full save on pagehide skipped',error);}}
-  };window.addEventListener('pagehide',saveProgress);
+  };window.addEventListener('pagehide',saveProgress);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveProgress();});
    const PICKUP_TEXT:Record<string,string>={HO:'Horseshoes',OY:'Oysters',SN:'Snapshots'};
    // Dead armed peds drop their gun for its leftover rounds (one-shot pickups).
    let dropAssets:{load:(weapon:number)=>Promise<{asset?:{model:any;textures:any}}>} | undefined;
