@@ -89,7 +89,7 @@ export interface WorldCarSnapshot {
  health:number;burnTimer:number;wrecked:boolean;damageState:{panels:number[];doors:number[];lights:boolean[];wheels:number[]};
  doors:{angle:number;prevAngle:number;angVel:number;hitOpenStop:boolean}[];
  upgrades:[number,number][];upgradedStereo:boolean;wheelScale:number;paintjob:number;engineBroken:boolean;
- bombOnBoard:number;bombTimerMs:number;bombInstalledByPlayer:boolean;bombDetonatedByPlayer:boolean;
+ bombOnBoard:number;bombTimerMs:number;bombInstalledByPlayer:boolean;bombDetonatedByPlayer:boolean;pendingExplosion:boolean;explosionByPlayer:boolean;cutsceneExplosion?:{shake:boolean;bits:boolean;explosion:boolean;sound:boolean};
  missionCar:boolean;consideredByPlayer:boolean;noUpsideDownDamage:boolean;useCarCheats:boolean;freebies:boolean;
  tyresDontBurst:boolean;onlyDamagedByPlayer:boolean;takeLessDamage:boolean;petrolTankIsWeakPoint:boolean;taxiLight:boolean;
  canBeDamaged:boolean;canBeVisiblyDamaged:boolean;proofs?:{bullet:boolean;fire:boolean;explosion:boolean;collision:boolean;melee:boolean};
@@ -1714,7 +1714,7 @@ export class WorldCar {
    damageState:{panels:[...this.damageState.panels],doors:[...this.damageState.doors],lights:[...this.damageState.lights],wheels:[...this.damageState.wheels]},
    doors:this.doors.map(d=>({angle:d.angle,prevAngle:d.prevAngle,angVel:d.angVel,hitOpenStop:d.hitOpenStop})),
    upgrades:[...this.upgrades],upgradedStereo:this.upgradedStereo,wheelScale:this.wheelScale,paintjob:this.paintjob,engineBroken:this.engineBroken,
-   bombOnBoard:this.bombOnBoard,bombTimerMs:this.bombTimerMs,bombInstalledByPlayer:this.bombInstalledByPlayer,bombDetonatedByPlayer:this.bombDetonatedByPlayer,
+   bombOnBoard:this.bombOnBoard,bombTimerMs:this.bombTimerMs,bombInstalledByPlayer:this.bombInstalledByPlayer,bombDetonatedByPlayer:this.bombDetonatedByPlayer,pendingExplosion:this.pendingExplosion,explosionByPlayer:this.explosionByPlayer,cutsceneExplosion:this.cutsceneExplosion?{...this.cutsceneExplosion}:undefined,
    missionCar:this.missionCar,consideredByPlayer:this.consideredByPlayer,noUpsideDownDamage:this.noUpsideDownDamage,useCarCheats:this.useCarCheats,
    freebies:this.freebies,tyresDontBurst:this.tyresDontBurst,onlyDamagedByPlayer:this.onlyDamagedByPlayer,takeLessDamage:this.takeLessDamage,
    petrolTankIsWeakPoint:this.petrolTankIsWeakPoint,taxiLight:this.taxiLight,canBeDamaged:this.canBeDamaged,canBeVisiblyDamaged:this.canBeVisiblyDamaged,
@@ -1750,7 +1750,7 @@ export class WorldCar {
    'Invalid vehicle door state.');
   requireAsset(snapshot.upgrades.every(([slot,model])=>Number.isInteger(slot)&&Number.isInteger(model)),'Invalid vehicle upgrades.');
   const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
-   snapshot.bombDetonatedByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
+   snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
    snapshot.freebies,snapshot.tyresDontBurst,snapshot.onlyDamagedByPlayer,snapshot.takeLessDamage,snapshot.petrolTankIsWeakPoint,
    snapshot.taxiLight,snapshot.canBeDamaged,snapshot.canBeVisiblyDamaged,snapshot.heavy,snapshot.healthFlags.engineRunning,
    snapshot.healthFlags.frozen,snapshot.healthFlags.inWater,snapshot.healthFlags.drowning,snapshot.healthFlags.waterTight,
@@ -1767,7 +1767,7 @@ export class WorldCar {
   this.upgrades.clear();for(const [slot,model] of snapshot.upgrades)this.upgrades.set(slot,model);
   this.upgradedStereo=snapshot.upgradedStereo;this.wheelScale=snapshot.wheelScale;this.paintjob=snapshot.paintjob;this.engineBroken=snapshot.engineBroken;
   this.bombOnBoard=snapshot.bombOnBoard;this.bombTimerMs=snapshot.bombTimerMs;this.bombInstalledByPlayer=snapshot.bombInstalledByPlayer;
-  this.bombDetonatedByPlayer=snapshot.bombDetonatedByPlayer;this.missionCar=snapshot.missionCar;this.consideredByPlayer=snapshot.consideredByPlayer;
+  this.bombDetonatedByPlayer=snapshot.bombDetonatedByPlayer;this.pendingExplosion=snapshot.pendingExplosion;this.explosionByPlayer=snapshot.explosionByPlayer;this.cutsceneExplosion=snapshot.cutsceneExplosion?{...snapshot.cutsceneExplosion}:undefined;this.missionCar=snapshot.missionCar;this.consideredByPlayer=snapshot.consideredByPlayer;
   this.noUpsideDownDamage=snapshot.noUpsideDownDamage;this.useCarCheats=snapshot.useCarCheats;this.freebies=snapshot.freebies;
   this.tyresDontBurst=snapshot.tyresDontBurst;this.onlyDamagedByPlayer=snapshot.onlyDamagedByPlayer;this.takeLessDamage=snapshot.takeLessDamage;
   this.petrolTankIsWeakPoint=snapshot.petrolTankIsWeakPoint;this.taxiLight=snapshot.taxiLight;this.canBeDamaged=snapshot.canBeDamaged;
@@ -1786,7 +1786,7 @@ export class WorldCar {
   this.movingComponent.angle=snapshot.movingComponent.angle;this.movingComponent.previous=snapshot.movingComponent.previous;
   this.cementDrumPhase=snapshot.cementDrumPhase;this.visiblyDamaged=snapshot.damageState.panels.some(s=>s!==0)||snapshot.damageState.doors.some(s=>s===2||s===3);
   this.visual={};this.refreshVisuals(true);this.car.setScorched(this.wrecked);
-  this.car.setWheelHidden('frontLeft',this.damageState.wheels[0]===2||this.wrecked);
+  (['frontLeft','rearLeft','frontRight','rearRight'] as const).forEach((wheel,i)=>this.car.setWheelHidden(wheel,this.damageState.wheels[i]===2||this.wrecked&&i===0));
   const body=this.car.body;body.setTranslation(snapshot.body.translation,true);body.setRotation(snapshot.body.rotation,true);
   body.setLinvel(snapshot.body.linearVelocity,true);body.setAngvel(snapshot.body.angularVelocity,true);body.setEnabled(snapshot.body.enabled);
   this.car.root.visible=this.scriptVisible;
