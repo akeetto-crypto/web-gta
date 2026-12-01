@@ -1239,7 +1239,7 @@ async function boot() {
   let progressStorage:SaveSlotStorage|undefined;try{progressStorage=new SaveSlotStorage(localStorage);}catch{}
   const fullSaveStore=new FullSaveStore();
   let pendingExecutionSnapshot:import('./simulation/ScmMission').ScmMissionExecutionSnapshot|undefined;
-  let restoringExecution=false,restoredExecutionSnapshot=false,fullSaveElapsed=0;
+  let restoringExecution=false,restoredExecutionSnapshot=false,switchingSaveSlot=false,fullSaveElapsed=0;
   const createFullSaveSnapshot=()=>{
    if(!mission)throw new Error('SCM mission is not ready to save.');
    const snapshot=mission.createExecutionSnapshot(),area=render.lighting.area;
@@ -1267,7 +1267,7 @@ async function boot() {
     return false;
    }
    return true;
-  },slot=>{progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
+  },slot=>{switchingSaveSlot=true;progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
@@ -1292,6 +1292,7 @@ async function boot() {
    invert.onchange=()=>{mouseSettings.invertY=invert.checked;applyMouseSettings();saveMouseSettings(mouseSettings);};}
   progression.onSaveFailed=reason=>hud.message(reason==='conflict'?'Progress was saved from another tab; this tab no longer saves over it. Reload to continue from it.':'Progress could not be saved: browser storage is full or blocked.',8000);
   const saveProgress=()=>{
+   if(switchingSaveSlot)return;
    progression.save();
    if(mission&&!restoringExecution){try{void fullSaveStore.save(progressStorage?.activeSlot??1,createFullSaveSnapshot()).catch(error=>console.warn('Full save on pagehide failed',error));}
     catch(error){console.warn('Full save on pagehide skipped',error);}}
@@ -5693,7 +5694,7 @@ async function boot() {
         hud.button('play').hidden = false; hud.button('play').textContent = walkDemo?`Explore ${included.name}`:'Walk imported scene';
         // The front end's Start Game offers New Game beside the saved game: FESZ_QR asks first, and the page starts over.
         const newGame=hud.button('new-game');newGame.hidden=!(walkDemo&&(progression.savedLocation||progression.hadSave));newGame.textContent=gxtText('FES_NGA','New Game');
-        newGame.onclick=async()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;const cleared=progression.startNewGame();try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear the full save for New Game',error);}if(cleared)location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
+        newGame.onclick=async()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;switchingSaveSlot=true;const cleared=progression.startNewGame();try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear the full save for New Game',error);}if(cleared)location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
         // A phone has no keys to name: the touch controls' own words.
         const howToWalk=touch?'Your left thumb walks; drag on the right to look.':walkDemo?'WASD to walk, Shift to sprint, Space to jump.':'WASD to walk; Space to jump.';
         // An iPhone's browser cannot take the screen: the home screen can.
