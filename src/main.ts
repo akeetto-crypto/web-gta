@@ -1246,6 +1246,7 @@ async function boot() {
   // flag leaves the address so a later reload loads what the new game has saved since.
   const freshGame=new URLSearchParams(location.search).has('new-game');
   if(freshGame){const u=new URL(location.href);u.searchParams.delete('new-game');history.replaceState(history.state,'',u.href);}
+  if(freshGame){pendingExecutionSnapshot=undefined;try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear previous full save for New Game',error);}}
   const progression=new Progression(weapons.inventory,sim,progressStorage,freshGame);
   if(progression.hasSimulationState)render.yaw=sim.player.heading+Math.PI;
   if(progressStorage)hud.bindSaveSlots(progressStorage,async slot=>{
@@ -5679,7 +5680,7 @@ async function boot() {
         hud.button('play').hidden = false; hud.button('play').textContent = walkDemo?`Explore ${included.name}`:'Walk imported scene';
         // The front end's Start Game offers New Game beside the saved game: FESZ_QR asks first, and the page starts over.
         const newGame=hud.button('new-game');newGame.hidden=!(walkDemo&&(progression.savedLocation||progression.hadSave));newGame.textContent=gxtText('FES_NGA','New Game');
-        newGame.onclick=()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;if(progression.startNewGame())location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
+        newGame.onclick=async()=>{if(!confirm(gxtText('FESZ_QR','Are you sure you want to start a new game? All current game progress will be lost. Proceed?')))return;const cleared=progression.startNewGame();try{await fullSaveStore.remove(progressStorage?.activeSlot??1);}catch(error){console.warn('Could not clear the full save for New Game',error);}if(cleared)location.reload();else{const u=new URL(location.href);u.searchParams.set('new-game','1');location.replace(u.href);}};
         // A phone has no keys to name: the touch controls' own words.
         const howToWalk=touch?'Your left thumb walks; drag on the right to look.':walkDemo?'WASD to walk, Shift to sprint, Space to jump.':'WASD to walk; Space to jump.';
         // An iPhone's browser cannot take the screen: the home screen can.
