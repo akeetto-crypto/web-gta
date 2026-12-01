@@ -20,6 +20,10 @@ export interface ScmEntityPoolHost<Entity>{
  aliveOf(entity:Entity):boolean;
  remove(entity:Entity):void;
 }
+/** Serializable handle table. Browser entities and in-flight work are deliberately not serialized. */
+export interface ScmEntityPoolSnapshot {
+ version:1;next:number;records:{handle:number;failed:boolean;noLongerNeeded:boolean}[];
+}
 export class ScmEntityPool<Entity>{
  private readonly records=new Map<number,PooledEntity<Entity>>();
  private next:number;
@@ -27,6 +31,35 @@ export class ScmEntityPool<Entity>{
   * the script addresses by the same commands. */
  constructor(private readonly host:ScmEntityPoolHost<Entity>,first=1){this.next=first;}
  get count(){return this.records.size;}
+ /** Capture a stable handle table. A save is refused while model streaming or deferred commands are in flight. */
+ createSnapshot():ScmEntityPoolSnapshot{
+  const records=[...this.records.values()];
+  requireAsset(records.every(r=>r.settled&&r.pending.length===0),'Cannot snapshot script entities while they are being created.');
+  return {version:1,next:this.next,records:records.map(r=>({handle:r.handle,failed:r.failed,noLongerNeeded:r.noLongerNeeded}))};
+ }
+ /** Rebuild handles in their original order; the caller supplies the model-specific asynchronous spawn. */
+ async restoreSnapshot(snapshot:ScmEntityPoolSnapshot,spawn:(handle:number)=>Promise<Entity|undefined>){
+  requireAsset(this.records.size===0,'Script entity restore requires an empty pool.');
+  requireAsset(snapshot.version===1&&Number.isInteger(snapshot.next)&&snapshot.next>0,'Invalid script entity snapshot.');
+  const seen=new Set<number>();
+  for(const r of snapshot.records){
+   requireAsset(Number.isInteger(r.handle)&&r.handle>0&&!seen.has(r.handle),'Invalid or duplicate script entity handle.');
+   requireAsset(typeof r.failed==='boolean'&&typeof r.noLongerNeeded==='boolean','Invalid script entity flags.');
+   seen.add(r.handle);
+  }
+  requireAsset(snapshot.next>Math.max(0,...seen),'Script entity handle cursor precedes a live handle.');
+  this.next=snapshot.next;
+  const jobs:Promise<void>[]=[];
+  for(const saved of snapshot.records){
+   const record:PooledEntity<Entity>={handle:saved.handle,settled:false,failed:false,deleted:false,noLongerNeeded:saved.noLongerNeeded,pending:[]};
+   this.records.set(saved.handle,record);
+   if(saved.failed){record.settled=true;record.failed=true;}
+   else this.settleInto(record,()=>spawn(saved.handle));
+   if(record.making)jobs.push(record.making);
+  }
+  await Promise.all(jobs);
+ }
+
  get handles():readonly number[]{return [...this.records.keys()];}
  /** A handle now, and the entity when the browser has it. */
  create(spawn:()=>Promise<Entity|undefined>){
