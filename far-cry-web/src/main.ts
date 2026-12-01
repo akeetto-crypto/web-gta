@@ -88,7 +88,11 @@ async function ingestFiles(input: FileList | File[]) {
         for (const entry of archive.entries.filter((e) => /\.pak$/i.test(e.path))) {
           const bytes = await archive.read(entry);
           const basename = entry.path.split('/').pop() || 'game.pak';
-          nestedPaks.push(new File([bytes], basename, { type: 'application/octet-stream' }) as BlobFile);
+          // Copy into a plain ArrayBuffer so the BlobPart type is stable even when
+          // the parser returns a Uint8Array backed by SharedArrayBuffer.
+          const blobBuffer = new ArrayBuffer(bytes.byteLength);
+          new Uint8Array(blobBuffer).set(bytes);
+          nestedPaks.push(new File([blobBuffer], basename, { type: 'application/octet-stream' }) as BlobFile);
         }
       }
       const loosePaks = looseFiles.filter((f) => /\.pak$/i.test(f.name));
