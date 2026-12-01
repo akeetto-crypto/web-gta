@@ -104,7 +104,11 @@ export class ScmVehiclePool<Car>{
  /** Save script-owned car handles and their last script-authored transforms. */
  createSnapshot():ScmVehiclePoolSnapshot{
   const pool=this.pool.createSnapshot();
-  const cars=[...this.said].map(([handle,s])=>({handle,model:s.model,position:{...s.position},heading:s.heading,moved:s.moved}));
+  const cars=[...this.said].map(([handle,s])=>{
+   const entity=this.pool.entity(handle);
+   return {handle,model:s.model,position:entity?{...this.host.positionOf(entity)}:{...s.position},
+    heading:entity?this.host.headingOf(entity):s.heading,moved:entity?true:s.moved};
+  });
   requireAsset(cars.length===pool.records.length&&pool.records.every(r=>cars.some(car=>car.handle===r.handle)),'Script car handle table is inconsistent.');
   return {version:1,pool,cars};
  }
