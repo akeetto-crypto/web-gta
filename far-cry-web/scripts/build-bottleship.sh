@@ -149,7 +149,7 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
     <p class="lead">Оригинальная Far Cry запускается прямо в браузере. Игровые файлы обрабатываются локально на устройстве и не загружаются на наш сервер.</p>
     <div class="actions">
       <a class="button primary" href="/player/">ЗАПУСТИТЬ ИГРОВОЙ ДВИЖОК</a>
-      <a class="button secondary" href="https://bottleship.happydog.games/" target="_blank" rel="noreferrer">ДЕМО FAR CRY RESEARCH</a>
+      <a class="button secondary" href="https://bottleship.happydog.games/?game=far-cry-demo" target="_blank" rel="noreferrer">ДЕМО FAR CRY RESEARCH</a>
     </div>
     <section class="panel">
       <h2>Как запустить полную игру</h2>
