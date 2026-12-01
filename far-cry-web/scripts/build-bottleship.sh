@@ -36,6 +36,9 @@ node --input-type=module -e '
   let html = fs.readFileSync(htmlPath, "utf8");
   html = html.replace("<title>BottleShip</title>", "<title>Far Cry — Web Edition</title>");
   html = html.replace('content="BottleShip" />', 'content="Far Cry" />');
+  html = html.replace(/\\s*<link rel="preconnect" href="https:\\/\\/fonts\\.googleapis\\.com" \\/>/g, "");
+  html = html.replace(/\\s*<link rel="preconnect" href="https:\\/\\/fonts\\.gstatic\\.com" crossorigin \\/>/g, "");
+  html = html.replace(/\\s*<link\\s+href="https:\\/\\/fonts\\.googleapis\\.com[^>]+>/g, "");
   fs.writeFileSync(htmlPath, html);
 
   const screenPath = "src/library/GameSelectScreen.tsx";
