@@ -21,7 +21,7 @@ export interface ScmRuntimeThreadSnapshot {
  locals:number[];timers:number[];usesMissionLocals:boolean;spaceBytes?:number[];streamedIndex?:number;
 }
 export interface ScmRuntimeSnapshot {
- version:1;clockMs:number;scriptSpace:number[];missionLocals:number[];threads:ScmRuntimeThreadSnapshot[];
+ version:1;clockMs:number;scriptSpace:number[];missionLocals:number[];threads:ScmRuntimeThreadSnapshot[];largestExternalSize:number;
  streamedScripts:{filename:string;users:number;indexUsedByScriptFile:number;sizeInBytes:number;memory?:number[]}[];
 }
 /** MAIN.SCM bytes plus MultiScriptArray offsets and the exclusive-mission count. */
@@ -78,7 +78,7 @@ export class ScmRuntime {
   }
   const streamedScripts=this.game.streamedScripts.registered.map(slot=>({filename:slot.filename,users:slot.users,
    indexUsedByScriptFile:slot.indexUsedByScriptFile,sizeInBytes:slot.sizeInBytes,...(slot.memory?{memory:bytes(slot.memory)}:{})}));
-  return {version:1,clockMs:this.clockMs,scriptSpace:bytes(this.scriptSpace),missionLocals:bytes(this.missionLocals),threads,streamedScripts};
+  return {version:1,clockMs:this.clockMs,scriptSpace:bytes(this.scriptSpace),missionLocals:bytes(this.missionLocals),threads,streamedScripts,largestExternalSize:this.game.streamedScripts.largestExternalSize};
  }
  /** Restore into a freshly constructed runtime whose world adapters and script registry are already initialized. */
  restoreSnapshot(snapshot:ScmRuntimeSnapshot){
@@ -94,11 +94,13 @@ export class ScmRuntime {
   requireAsset(snapshot.streamedScripts.length===this.game.streamedScripts.count,'SCM streamed-script registry mismatch.');
   snapshot.streamedScripts.forEach((saved,index)=>{
    const slot=this.game.streamedScripts.at(index);
-   requireAsset(slot.filename.toLowerCase()===saved.filename.toLowerCase(),'SCM streamed-script filename mismatch.');
+   requireAsset(slot.filename.toLowerCase()===saved.filename.toLowerCase()&&slot.indexUsedByScriptFile===saved.indexUsedByScriptFile&&slot.sizeInBytes===saved.sizeInBytes,'SCM streamed-script registry mismatch.');
+   requireAsset(Number.isInteger(saved.users)&&saved.users>=0,'Invalid SCM streamed-script reference count.');
    slot.users=saved.users;
    if(saved.memory)this.game.streamedScripts.loadStreamedScript(index,new Uint8Array(saved.memory));
    else this.game.streamedScripts.removeFromMemory(index);
   });
+  this.game.streamedScripts.largestExternalSize=snapshot.largestExternalSize;
   write(this.scriptSpace,snapshot.scriptSpace,'script space');
   write(this.missionLocals,snapshot.missionLocals,'mission locals');
   this.clockMs=snapshot.clockMs>>>0;
