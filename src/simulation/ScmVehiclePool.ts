@@ -17,6 +17,9 @@ export interface ScmVehiclePoolHost<Car>{
  /** Whether the browser still holds it, and how to let it go. */
  aliveOf(car:Car):boolean;
  remove(car:Car):void;
+ /** Optional native state hooks for richer vehicle classes such as WorldCar. */
+ snapshot?(car:Car):unknown;
+ restore?(car:Car,snapshot:unknown):void;
 }
 /** What the script said about a car, which answers for it until the browser has built one. */
 interface ScriptCar<Car>{model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean;
@@ -25,7 +28,7 @@ interface ScriptCar<Car>{model:number|string;position:{x:number;y:number;z:numbe
 /** Script-visible car state plus its stable SCM handle table; live physics bodies are recreated by the host. */
 export interface ScmVehiclePoolSnapshot {
  version:1;pool:import('./ScmEntityPool').ScmEntityPoolSnapshot;
- cars:{handle:number;model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean}[];
+ cars:{handle:number;model:number|string;position:{x:number;y:number;z:number};heading:number;moved:boolean;state?:unknown}[];
 }
 export class ScmVehiclePool<Car>{
  private readonly pool:ScmEntityPool<Car>;
@@ -107,7 +110,7 @@ export class ScmVehiclePool<Car>{
   const cars=[...this.said].map(([handle,s])=>{
    const entity=this.pool.entity(handle);
    return {handle,model:s.model,position:entity?{...this.host.positionOf(entity)}:{...s.position},
-    heading:entity?this.host.headingOf(entity):s.heading,moved:entity?true:s.moved};
+    heading:entity?this.host.headingOf(entity):s.heading,moved:entity?true:s.moved,...entity&&this.host.snapshot?{state:this.host.snapshot(entity)}:{}};
   });
   requireAsset(cars.length===pool.records.length&&pool.records.every(r=>cars.some(car=>car.handle===r.handle)),'Script car handle table is inconsistent.');
   return {version:1,pool,cars};
@@ -128,6 +131,7 @@ export class ScmVehiclePool<Car>{
    const saved=this.word(handle);
    const entity=await this.host.spawn(saved.model,{...saved.position},saved.heading);
    if(entity&&saved.moved)this.host.place(entity,{...saved.position},saved.heading);
+   if(entity&&saved.state!==undefined)this.host.restore?.(entity,saved.state);
    return entity;
   });
  }
