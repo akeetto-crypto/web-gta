@@ -1768,6 +1768,8 @@ export class WorldCar {
   if(snapshot.autopilotFields)requireAsset(Object.values(snapshot.autopilotFields).every(v=>v===undefined||Number.isFinite(v)),'Invalid vehicle autopilot fields.');
   if(snapshot.recordingControls)requireAsset([snapshot.recordingControls.steerAngle,snapshot.recordingControls.gas,snapshot.recordingControls.brake].every(Number.isFinite)&&
    typeof snapshot.recordingControls.handbrake==='boolean','Invalid vehicle recording controls.');
+  requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
+   [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
 
   const bools=[snapshot.body.enabled,snapshot.wrecked,snapshot.upgradedStereo,snapshot.engineBroken,snapshot.bombInstalledByPlayer,
    snapshot.bombDetonatedByPlayer,snapshot.pendingExplosion,snapshot.explosionByPlayer,snapshot.missionCar,snapshot.consideredByPlayer,snapshot.noUpsideDownDamage,snapshot.useCarCheats,
@@ -1805,8 +1807,6 @@ export class WorldCar {
   this.recordingControls=snapshot.recordingControls?{...snapshot.recordingControls}:undefined;
   if(snapshot.colors){this.assets.colors=snapshot.colors as unknown as typeof this.assets.colors;this.car.setColors(this.assets.colors);}
   if(snapshot.colourIndices)this.assets.colourIndices=[...snapshot.colourIndices];if(snapshot.colourVariation!==undefined)this.assets.colourVariation=snapshot.colourVariation;
-  requireAsset([snapshot.controls.accelerate,snapshot.controls.brake,snapshot.controls.steeringAxis].every(Number.isFinite)&&
-   [snapshot.controls.handbrake,snapshot.controls.engineOn,snapshot.controls.automaticallyHandbrake].every(v=>typeof v==='boolean'),'Invalid vehicle control state.');
   this.input.pedals.accelerate=snapshot.controls.accelerate;this.input.pedals.brake=snapshot.controls.brake;this.input.pedals.handbrake=snapshot.controls.handbrake;
   this.input.pedals.engineOn=snapshot.controls.engineOn;this.input.pedals.automaticallyHandbrake=snapshot.controls.automaticallyHandbrake;this.input.steering.steeringAxis=snapshot.controls.steeringAxis;
   this.movingComponent.angle=snapshot.movingComponent.angle;this.movingComponent.previous=snapshot.movingComponent.previous;
