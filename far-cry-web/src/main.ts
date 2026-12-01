@@ -83,4 +83,3 @@ document.querySelector<HTMLInputElement>('#files')!.addEventListener('change', a
   }
 });
 
-window.addEventListener('resize', () => viewer.resize());
