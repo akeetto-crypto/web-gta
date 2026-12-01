@@ -5,7 +5,9 @@ on:
     branches:
       - far-cry-web
     paths:
-      - "far-cry-web/**"
+      - "far-cry-web/package.json"
+      - "far-cry-web/scripts/**"
+      - "far-cry-web/vercel.json"
       - ".github/workflows/build-far-cry-web.yml"
   workflow_dispatch:
 
