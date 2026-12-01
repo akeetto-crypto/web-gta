@@ -29,13 +29,13 @@ node --input-type=module -e '
   let source = fs.readFileSync(path, "utf8");
   const marker = "export default defineConfig({";
   if (!source.includes(marker)) throw new Error("BottleShip Vite config marker not found");
-  source = source.replace(marker, marker + "\\n  base: \"/player/\",");
+  source = source.replace(marker, marker + "\n  base: \"/player/\",");
   fs.writeFileSync(path, source);
 '
 
 # The upstream public demo bundles are hosted separately by BottleShip.
 # Do not show broken /apps/*.wgb links on this self-hosted static build.
-printf '[]\\n' > public/games-catalog.json
+printf '[]\n' > public/games-catalog.json
 
 bun install --frozen-lockfile
 bun run build
