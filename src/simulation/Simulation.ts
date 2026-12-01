@@ -18,6 +18,7 @@ import { physicalCanBeDamaged, type PhysicalProofs } from '../combat/nativePhysi
 import { angleDelta, clamp, damp, type Vec3 } from '../core/math';
 import { CLIMB, NativeClimbTask, initialClimbHeight, testForClimb, type ClimbClip, type ClimbEntity, type ClimbWorld, type ClimbPedState } from '../ped/nativeClimb';
 
+const requireSimulationAsset=(condition:unknown,message:string)=>{if(!condition)throw new Error(message);};
 const SPAWN = {x:0,y:0,z:0};
 const CAMERA_SHAPE_ROTATION = { x: 0, y: 0, z: 0, w: 1 };
 const CAMERA_SHAPE = new RAPIER.Ball(0.2);
