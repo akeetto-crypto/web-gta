@@ -89,6 +89,7 @@ export interface ScmMissionEntitySnapshot {
 /** Coordinated SCM execution snapshot. ScmGameState and non-SCM world systems are separate layers. */
 export interface ScmMissionExecutionSnapshot {
  version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;entities:ScmMissionEntitySnapshot;
+ missionClockMs:number;elapsedMs:number;frameMs:number;started:boolean;
 }
 /** What the browser can answer for the script while it runs its opening. */
 /** eScriptedTaskStatus and the scripts' FINISHED_TASK. */
@@ -4885,13 +4886,17 @@ export class ScmMission {
  createExecutionSnapshot():ScmMissionExecutionSnapshot{
   const runtime=this.runtime.createSnapshot();
   const entities=this.createEntitySnapshot();
-  return {version:1,runtime,entities};
+  return {version:1,runtime,entities,missionClockMs:this.clockMs,elapsedMs:this.elapsed,frameMs:this.frameMs,started:this.started};
  }
  /** Rebuild SCM-owned entities before reactivating their script threads, so restored handles resolve on the first tick. */
  async restoreExecutionSnapshot(snapshot:ScmMissionExecutionSnapshot){
   requireAsset(snapshot.version===1,'Unsupported SCM execution snapshot version.');
+  requireAsset(!this.started&&!this.stopped,'SCM execution restore requires a fresh, unstopped mission host.');
+  requireAsset([snapshot.missionClockMs,snapshot.elapsedMs,snapshot.frameMs].every(Number.isFinite)&&snapshot.missionClockMs>=0&&snapshot.elapsedMs>=0&&snapshot.frameMs>=0,
+   'Invalid SCM mission clock state.');
   await this.restoreEntitySnapshot(snapshot.entities);
   this.runtime.restoreSnapshot(snapshot.runtime);
+  this.clockMs=snapshot.missionClockMs>>>0;this.elapsed=snapshot.elapsedMs;this.frameMs=snapshot.frameMs;this.started=snapshot.started;
  }
  /** Capture the script-owned ped, vehicle and object handle layers at a stable frame boundary. */
  createEntitySnapshot():ScmMissionEntitySnapshot{
