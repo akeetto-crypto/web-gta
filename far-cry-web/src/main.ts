@@ -55,7 +55,7 @@ session.on('progress', (p) => { if (!p) { progressWrap.classList.add('hidden'); 
 session.on('status', (s) => setStatus(s.text, s.error));
 
 function showLevels(archives: Archive[]) {
-  levelSources = archives.flatMap((archive) => archive.entries.filter((entry) => /\\.cry$/i.test(entry.path)).map((entry) => ({ archive, entry })));
+  levelSources = archives.flatMap((archive) => archive.entries.filter((entry) => /\.cry$/i.test(entry.path)).map((entry) => ({ archive, entry })));
   levelSources.sort((x,y) => x.entry.path.localeCompare(y.entry.path));
   levelSelect.innerHTML = '';
   levelSources.forEach(({archive, entry}, index) => {
@@ -74,7 +74,7 @@ async function ingestFiles(input: FileList | File[]) {
   fileList.textContent = `${files.length.toLocaleString('ru')} файлов · ${(files.reduce((n,f)=>n+f.size,0)/1024/1024).toFixed(1)} МБ`;
   busy('Индексация игровых файлов…');
   try {
-    const zipFiles = files.filter((f) => /\\.zip$/i.test(f.name));
+    const zipFiles = files.filter((f) => /\.zip$/i.test(f.name));
     const looseFiles = files.filter((f) => !zipFiles.includes(f));
     if (looseFiles.length) await session.addFolderAsync(looseFiles);
     if (zipFiles.length) {
@@ -85,22 +85,22 @@ async function ingestFiles(input: FileList | File[]) {
       for (const zip of zipFiles) {
         const archive = session.archives.find((a) => a.name === zip.name);
         if (!archive) continue;
-        for (const entry of archive.entries.filter((e) => /\\.pak$/i.test(e.path))) {
+        for (const entry of archive.entries.filter((e) => /\.pak$/i.test(e.path))) {
           const bytes = await archive.read(entry);
           const basename = entry.path.split('/').pop() || 'game.pak';
           nestedPaks.push(new File([bytes], basename, { type: 'application/octet-stream' }) as BlobFile);
         }
       }
-      const loosePaks = looseFiles.filter((f) => /\\.pak$/i.test(f.name));
+      const loosePaks = looseFiles.filter((f) => /\.pak$/i.test(f.name));
       const allPaks = [...loosePaks, ...nestedPaks];
       if (allPaks.length) { busy(`Открытие PAK-архивов: ${allPaks.length}…`); await session.addArchives(allPaks); }
     } else {
-      const paks = looseFiles.filter((f) => /\\.pak$/i.test(f.name));
+      const paks = looseFiles.filter((f) => /\.pak$/i.test(f.name));
       if (paks.length) { busy(`Открытие PAK-архивов: ${paks.length}…`); await session.addArchives(paks); }
     }
     showLevels(session.archives);
     if (!levelSources.length) {
-      const models = looseFiles.filter((f) => /\\.(cgf|cga)$/i.test(f.name));
+      const models = looseFiles.filter((f) => /\.(cgf|cga)$/i.test(f.name));
       if (models.length) { const model = await session.loadModel(models); if (model) await displayModel(model, 'MODEL PREVIEW'); }
     }
   } catch (error) {
