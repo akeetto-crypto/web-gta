@@ -1267,7 +1267,13 @@ async function boot() {
     return false;
    }
    return true;
-  },slot=>{switchingSaveSlot=true;progression.save();progressStorage!.activateSlot(slot);location.reload();});else hud.button('saves').hidden=true;
+  },async slot=>{
+   switchingSaveSlot=true;const currentSlot=progressStorage!.activeSlot;progression.save();
+   if(mission){try{await fullSaveStore.save(currentSlot,createFullSaveSnapshot());}
+    catch(error){console.warn('Could not preserve the current full-save slot before switching',error);try{await fullSaveStore.remove(currentSlot);}catch{}}
+   }
+   progressStorage!.activateSlot(slot);location.reload();
+  });else hud.button('saves').hidden=true;
   weapons.onHit=id=>progression.hit(id);
   // The frontend's mouse options (Controls): the sensitivity slider and vertical inversion, kept between sessions.
   const mouseSettings=readMouseSettings();
