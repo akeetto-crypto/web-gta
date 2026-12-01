@@ -86,6 +86,10 @@ const MODEL_NEVADA=553;
 export interface ScmMissionEntitySnapshot {
  version:1;vehicles:ScmVehiclePoolSnapshot;peds:ScmPedPoolSnapshot;objects:ScmObjectsSnapshot;
 }
+/** Coordinated SCM execution snapshot. ScmGameState and non-SCM world systems are separate layers. */
+export interface ScmMissionExecutionSnapshot {
+ version:1;runtime:import('../engine/ScmRuntime').ScmRuntimeSnapshot;entities:ScmMissionEntitySnapshot;
+}
 /** What the browser can answer for the script while it runs its opening. */
 /** eScriptedTaskStatus and the scripts' FINISHED_TASK. */
 const TASK_EVENT_ASSOCIATED=0,TASK_TASK_ASSOCIATED=1,FINISHED_TASK=7;
@@ -4876,6 +4880,19 @@ export class ScmMission {
  }
  /** The objects the script has made, for a host to draw where the runtime says they are. */
  scriptObjects(){return this.runtime.game.objects.all;}
+ /** Capture scheduler memory and SCM-owned entities synchronously at the same idle frame boundary.
+  * This is an execution layer, not a complete world save: ScmGameState and ambient world systems are separate. */
+ createExecutionSnapshot():ScmMissionExecutionSnapshot{
+  const runtime=this.runtime.createSnapshot();
+  const entities=this.createEntitySnapshot();
+  return {version:1,runtime,entities};
+ }
+ /** Rebuild SCM-owned entities before reactivating their script threads, so restored handles resolve on the first tick. */
+ async restoreExecutionSnapshot(snapshot:ScmMissionExecutionSnapshot){
+  requireAsset(snapshot.version===1,'Unsupported SCM execution snapshot version.');
+  await this.restoreEntitySnapshot(snapshot.entities);
+  this.runtime.restoreSnapshot(snapshot.runtime);
+ }
  /** Capture the script-owned ped, vehicle and object handle layers at a stable frame boundary. */
  createEntitySnapshot():ScmMissionEntitySnapshot{
   return {version:1,vehicles:this.vehicles.createSnapshot(),peds:this.peds.createSnapshot(),objects:this.runtime.game.objects.createSnapshot()};
