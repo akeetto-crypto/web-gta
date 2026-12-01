@@ -334,7 +334,10 @@ test('what else of CPed the body holds goes with the ped into a car and out of i
  spawned[1].kept={decisionMaker:148,hates:24};
  peds.detachFromCar(handle,{x:5,y:5,z:0});await settle();
  expect(spawned[2].kept).toEqual({decisionMaker:148,hates:24});
- test('script ped pool snapshots round-trip identity and script-authored state',async()=>{
+
+});
+
+test('script ped pool snapshots round-trip identity and script-authored state',async()=>{
   const original=pool(),handle=original.pool.create(4,'MALE01',{x:3,y:4,z:5});
   original.pool.setHeading(handle,135);original.pool.setHealth(handle,240);original.pool.setArmour(handle,60);
   original.pool.setAccuracy(handle,88);original.pool.setShootingRate(handle,37);original.pool.setInvulnerable(handle,true);
@@ -347,4 +350,3 @@ test('what else of CPed the body holds goes with the ped into a car and out of i
   expect(restored.pool.entity(handle)).toMatchObject({position:{x:3,y:4,z:5},heading:135,health:240,armour:60,accuracy:88,shootingRate:37,invulnerable:true,weapon:{type:24,ammo:90}});
  });
 
-});
