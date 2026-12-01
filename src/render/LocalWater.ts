@@ -43,7 +43,7 @@ export class LocalWater {
         diffuseColor.rgb = sRGBTransferEOTF(vec4(displayWater * sampledDiffuseColor.rgb,1.0)).rgb;
         diffuseColor.a *= sampledDiffuseColor.a;`);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',map);
-      shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`
+      shader.fragmentShader=shader.fragmentShader.replace('vec3 outgoingLight = diffuseColor.rgb;',\`
         if(uEnvironmentEnabled>0.5){
           vec3 viewDir=normalize(uCameraPosition-vWaterWorldPosition);
           vec3 reflectedDir=reflect(-viewDir,vec3(0.0,1.0,0.0));
@@ -54,7 +54,7 @@ export class LocalWater {
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.78+reflectedSky*0.22,fresnel*0.62);
           diffuseColor.rgb+=uSunColor*sunGlint*0.16;
         }
-        #include <output_fragment>`);
+        vec3 outgoingLight = diffuseColor.rgb;\`);
       if(!detail){
         // RenderFlatWater*: everything outside the camera range; native (x,y) = (x,-z).
         Object.assign(shader.uniforms,{uDetailRange:u.uDetailRange});
