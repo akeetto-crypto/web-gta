@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "build": "bash scripts/build-bottleship.sh",
+    "preview": "vite preview --host 0.0.0.0",
+    "build:viewer": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "@gmvjs/core": "^0.1.4",
