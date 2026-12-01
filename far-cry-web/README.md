@@ -12,6 +12,10 @@ Browser-based Far Cry (2004) level reconstruction project for desktop browsers a
 - Free-fly exploration camera: keyboard/mouse on desktop, touch movement pad and drag-look on mobile.
 - No copyrighted game archives, levels, models, textures, audio, or executable are bundled.
 
+## First test: original Fort demo
+
+See [DEMO_SETUP.md](./DEMO_SETUP.md) for verified demo download references, checksums, Windows installation steps, and the folder/ZIP layout expected by the browser viewer. The installer ZIP itself is not a ready-to-load game bundle; install it first and then select the installed demo directory.
+
 ## Run
 
 ```sh
