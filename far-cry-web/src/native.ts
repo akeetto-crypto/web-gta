@@ -171,7 +171,7 @@ function makeTerrain(heightBytes: Uint8Array, textureBytes: Uint8Array, size: nu
   waterMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = { value: 0 }; waterMaterial.userData.shader = shader;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWaterTime;');
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += sin(position.x * 0.035 + uWaterTime * 0.7) * 0.12 + cos(position.y * 0.045 + uWaterTime * 0.48) * 0.07;');
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += sin(position.x * 0.035 + uWaterTime * 0.7) * 0.12 + cos(position.y * 0.045 + uWaterTime * 0.48) * 0.07;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat waterGlint = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.78, 0.82), waterGlint * 0.42);');
   };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(size * unit * 1.6, size * unit * 1.6, 96, 96), waterMaterial);
