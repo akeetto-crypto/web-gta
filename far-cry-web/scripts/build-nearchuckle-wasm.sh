@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="/tmp/far-cry-wasm-build"
-if [ -n "$RUNNER_TEMP" ]; then WORK="$RUNNER_TEMP/far-cry-wasm-build"; fi
+if [ -n "${RUNNER_TEMP:-}" ]; then WORK="$RUNNER_TEMP/far-cry-wasm-build"; fi
 SRC="$WORK/nearchuckle"
 GL4ES="$WORK/gl4es"
 OUT="$ROOT/wasm-port/out"
