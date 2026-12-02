@@ -94,7 +94,24 @@ NODE
 
 # The upstream public demo bundles are hosted separately by BottleShip.
 # Do not show broken /apps/*.wgb links on this self-hosted static build.
-printf '[]\n' > public/games-catalog.json
+cat > public/games-catalog.json <<'CATALOG'
+[
+  {
+    "id": "far-cry-research-demo-2",
+    "name": "Far Cry Research Demo #2",
+    "subtitle": "Официальная демоверсия · 2004",
+    "wgbUrl": "https://9coyrts3rj9epo5c.public.blob.vercel-storage.com/farcry/far-cry-research-demo.wgb",
+    "description": "Исследовательская локация Research. Оригинальная демоверсия Far Cry от Crytek.",
+    "year": "2004",
+    "genre": "FPS",
+    "coverUrl": "",
+    "os": "Windows XP",
+    "render": "Direct3D 9",
+    "status": "ready",
+    "enabled": true
+  }
+]
+CATALOG
 
 bun install --frozen-lockfile
 bun run build
@@ -146,10 +163,10 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
   <main>
     <div class="eyebrow">BROWSER EDITION · CRYENGINE / DIRECT3D 9</div>
     <h1>FAR CRY <span>WEB EDITION</span></h1>
-    <p class="lead">Загрузи свою копию Far Cry и запускай её прямо в браузере. Игровые файлы обрабатываются локально на устройстве и не отправляются на сервер.</p>
+    <p class="lead">Оригинальная Far Cry запускается прямо в браузере. Начни с официальной Research Demo #2 — она уже подготовлена для BottleShip и размещена в инфраструктуре Vercel.</p>
     <div class="actions">
-      <a class="button primary" href="/player/">ЗАПУСТИТЬ ИГРОВОЙ ДВИЖОК</a>
-      <a class="button secondary" href="https://bottleship.happydog.games/?game=far-cry-demo" target="_blank" rel="noreferrer">ДЕМО FAR CRY RESEARCH</a>
+      <a class="button primary" href="/player/?game=far-cry-research-demo-2">ЗАПУСТИТЬ FAR CRY RESEARCH DEMO</a>
+      <a class="button secondary" href="/player/">ОТКРЫТЬ БИБЛИОТЕКУ</a>
     </div>
     <section class="panel">
       <h2>Как запустить полную игру</h2>
@@ -166,7 +183,7 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
       <p class="note">BottleShip 0.8 отмечает полную Far Cry как playable. На iPhone требуется Safari с WebGPU и SharedArrayBuffer. Для этого сайта включена cross-origin isolation. Первая загрузка больших игровых архивов может занять время и потребовать свободное место в хранилище.</p>
       <div class="specs"><span>iPhone Safari · iOS 27</span><span>WebGPU</span><span>WebAssembly</span><span>Локальные сохранения</span><span>Сенсорное управление</span></div>
     </section>
-    <footer>Игровой движок BottleShip распространяется по Apache-2.0. Far Cry и её игровые ресурсы принадлежат правообладателям. Сайт не содержит коммерческих игровых файлов — используй собственную легальную копию.</footer>
+    <footer>Игровой движок BottleShip распространяется по Apache-2.0. Far Cry и её игровые ресурсы принадлежат правообладателям. Демоверсия используется с разрешения правообладателя и размещена в Vercel Blob.</footer>
   </main>
 </body>
 </html>
