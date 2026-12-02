@@ -113,7 +113,7 @@ function makeTerrain(heightBytes: Uint8Array, textureBytes: Uint8Array, size: nu
     const metres = h / 256;
     min = Math.min(min, metres); max = Math.max(max, metres);
   }
-  const step = matchMedia('(max-width: 850px)').matches ? 4 : 2;
+  const step = 2;
   const side = Math.floor((size - 1) / step) + 1;
   const positions = new Float32Array(side * side * 3);
   const uvs = new Float32Array(side * side * 2);
@@ -145,27 +145,60 @@ function makeTerrain(heightBytes: Uint8Array, textureBytes: Uint8Array, size: nu
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
+  texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
   texture.needsUpdate = true;
-  const terrain = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 }));
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(size * unit * 1.6, size * unit * 1.6), new THREE.MeshStandardMaterial({ color: 0x397d91, transparent: true, opacity: 0.58, roughness: 0.2 }));
+  const detailData = new Uint8Array(128 * 128 * 4);
+  let seed = 0x41c64e6d;
+  for (let i = 0; i < 128 * 128; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const n = 104 + ((seed >>> 24) & 0x7f);
+    detailData[i * 4] = detailData[i * 4 + 1] = detailData[i * 4 + 2] = n;
+    detailData[i * 4 + 3] = 255;
+  }
+  const detail = new THREE.DataTexture(detailData, 128, 128, THREE.RGBAFormat);
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  detail.magFilter = THREE.LinearFilter; detail.minFilter = THREE.LinearMipmapLinearFilter;
+  detail.generateMipmaps = true; detail.needsUpdate = true;
+  const terrainMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 });
+  terrainMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uGroundDetail = { value: detail };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGroundDetail;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat groundGrain = texture2D(uGroundDetail, vUv * 170.0).r;\ndiffuseColor.rgb *= 0.78 + groundGrain * 0.42;');
+  };
+  const terrain = new THREE.Mesh(geometry, terrainMaterial);
+  terrain.receiveShadow = true;
+  const waterMaterial = new THREE.MeshPhysicalMaterial({ color: 0x287f91, roughness: 0.16, metalness: 0.03, transparent: true, opacity: 0.88, clearcoat: 0.8, clearcoatRoughness: 0.12, side: THREE.DoubleSide, depthWrite: false });
+  waterMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = { value: 0 }; waterMaterial.userData.shader = shader;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWaterTime;');
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += sin(position.x * 0.035 + uWaterTime * 0.7) * 0.12 + cos(position.y * 0.045 + uWaterTime * 0.48) * 0.07;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat waterGlint = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.38, 0.78, 0.82), waterGlint * 0.42);');
+  };
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(size * unit * 1.6, size * unit * 1.6, 96, 96), waterMaterial);
   water.rotation.x = -Math.PI / 2;
   water.position.set(size * unit / 2, waterLevel, size * unit / 2);
   water.renderOrder = 2;
   return { terrain, water, heights, heightAt, min, max, step };
 }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc4d1);
-scene.fog = new THREE.Fog(0x9bc4d1, 500, 1750);
-const camera = new THREE.PerspectiveCamera(76, 1, 0.1, 2600);
-scene.add(new THREE.HemisphereLight(0xcfe8ef, 0x4b5339, 1.7));
-const sun = new THREE.DirectionalLight(0xffedcf, 2.2);
-sun.position.set(-450, 700, 250);
-scene.add(sun);
+scene.background = new THREE.Color(0x9fcbd6);
+scene.fog = new THREE.Fog(0x9fcbd6, 620, 1900);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.1, 2600);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2200, 32, 20), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: { uSun: { value: new THREE.Vector3(-0.45, 0.42, -0.78).normalize() } },
+  vertexShader: 'varying vec3 vDirection; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); vDirection=normalize(position); gl_Position=projectionMatrix*p; }',
+  fragmentShader: 'varying vec3 vDirection; uniform vec3 uSun; void main(){ float h=clamp(vDirection.y*0.5+0.5,0.0,1.0); vec3 horizon=vec3(0.72,0.84,0.82); vec3 zenith=vec3(0.12,0.43,0.61); vec3 col=mix(horizon,zenith,smoothstep(0.02,0.92,h)); float sun=pow(max(dot(normalize(vDirection),normalize(uSun)),0.0),180.0); float halo=pow(max(dot(normalize(vDirection),normalize(uSun)),0.0),8.0); col+=vec3(1.0,0.72,0.43)*(sun*0.8+halo*0.16); gl_FragColor=vec4(col,1.0); }'
+}));
+scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xd8f1f5, 0x39452d, 1.85));
+const sun = new THREE.DirectionalLight(0xffe2b3, 2.65);
+sun.position.set(-450, 700, 250); scene.add(sun);
 let heightMap: Uint16Array | null = null;
 let heightSampler: ((x: number, z: number) => number) | null = null;
 let mapSize = 1024, mapUnit = 2;
@@ -214,6 +247,10 @@ canvas.addEventListener('pointercancel', () => { lastPointer = null; });
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  sky.position.copy(camera.position);
+  const waterObject = scene.children.find((o) => o instanceof THREE.Mesh && o.renderOrder === 2) as THREE.Mesh | undefined;
+  const waterShader = waterObject?.material instanceof THREE.Material ? waterObject.material.userData.shader : null;
+  if (waterShader?.uniforms?.uWaterTime) waterShader.uniforms.uWaterTime.value = now * 0.001;
   if (heightSampler && heightMap) {
     const speed = held.has('sprint') ? 12 : 6;
     const f = (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
