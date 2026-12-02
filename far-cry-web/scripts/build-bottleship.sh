@@ -116,10 +116,15 @@ CATALOG
 
 bun install --frozen-lockfile
 bun run build
+cd "${ROOT}"
+bun run build:native
+cd "${WORK}"
 
 rm -rf "${ROOT}/dist"
-mkdir -p "${ROOT}/dist/player"
+mkdir -p "${ROOT}/dist/player" "${ROOT}/dist/native"
 cp -R dist/. "${ROOT}/dist/player/"
+cp "${ROOT}/dist-native/native.html" "${ROOT}/dist/native/index.html"
+cp -R "${ROOT}/dist-native/assets" "${ROOT}/dist/native/assets"
 # BottleShip deliberately uses origin-root URLs for BIOS, WASM kernels, fonts and
 # the deployment/catalog JSON. Copy public assets to the origin root as well as /player.
 cp -R public/. "${ROOT}/dist/"
@@ -162,29 +167,29 @@ cat > "${ROOT}/dist/index.html" <<'HTML'
 </head>
 <body>
   <main>
-    <div class="eyebrow">BROWSER EDITION · CRYENGINE / DIRECT3D 9</div>
+    <div class="eyebrow">BROWSER NATIVE · WEBGL / THREE.JS</div>
     <h1>FAR CRY <span>WEB EDITION</span></h1>
-    <p class="lead">Оригинальная Far Cry запускается прямо в браузере. Начни с официальной Research Demo #2 — она уже подготовлена для BottleShip и размещена в инфраструктуре Vercel.</p>
+    <p class="lead">Нативный браузерный прототип Far Cry Research. Мир строится непосредственно в WebGL, а игровые ресурсы читаются частями из Vercel Blob и сохраняются в кэше устройства.</p>
     <div class="actions">
-      <a class="button primary" href="/player/?game=far-cry-research-demo-2">ЗАПУСТИТЬ FAR CRY RESEARCH DEMO</a>
-      <a class="button secondary" href="/player/">ОТКРЫТЬ БИБЛИОТЕКУ</a>
+      <a class="button primary" href="/native/">ОТКРЫТЬ НОВЫЙ БРАУЗЕРНЫЙ ДВИЖОК</a>
+      <a class="button secondary" href="/player/?game=far-cry-research-demo-2">СТАРАЯ ВЕРСИЯ · ЭМУЛЯТОР</a>
     </div>
     <section class="panel">
-      <h2>Как запустить полную игру</h2>
+      <h2>Текущий этап разработки</h2>
       <ol>
-        <li>Открой игровой движок и нажми <b>Add game</b>.</li>
-        <li>Импортируй собственную копию Far Cry: поддерживаемый GOG offline installer или готовый файл <b>.wgb</b>.</li>
-        <li>Для GOG-инсталлятора выбери setup EXE и все относящиеся к нему BIN-файлы с исходными именами.</li>
-        <li>После импорта выбери Far Cry в библиотеке и запусти игру.</li>
+        <li>Сейчас работает нативная загрузка карты Research и её ландшафта.</li>
+        <li>Данные берутся из оригинального демоархива выборочными HTTP Range-запросами.</li>
+        <li>Полученные фрагменты остаются в локальном кэше браузера.</li>
+        <li>Следующий этап — объекты, растительность, физика, оружие, противники и миссия.</li>
       </ol>
-      <p class="note">Для GOG-версии автоматически задаётся стартовый профиль: Windows XP, 1024 × 768, 512 МБ RAM. Если установочная папка находится на Windows-ПК, её можно упаковать в WGB через инструменты BottleShip, затем перенести один WGB-файл в приложение «Файлы» на iPhone.</p>
+      <p class="note">Это пока не полная игровая версия: на этом этапе реализованы потоковый доступ к архивам, построение ландшафта и базовое перемещение от первого лица. BottleShip оставлен как резервный вариант запуска оригинального Windows-билда.</p>
     </section>
     <section class="panel">
       <h2>Совместимость и ограничения</h2>
-      <p class="note">BottleShip 0.8 отмечает полную Far Cry как playable. На iPhone требуется Safari с WebGPU и SharedArrayBuffer. Для этого сайта включена cross-origin isolation. Первая загрузка больших игровых архивов может занять время и потребовать свободное место в хранилище.</p>
-      <div class="specs"><span>iPhone Safari · iOS 27</span><span>WebGPU</span><span>WebAssembly</span><span>Локальные сохранения</span><span>Сенсорное управление</span></div>
+      <p class="note">Новый прототип использует WebGL и Three.js, не запускает Windows-эмулятор и не загружает весь архив целиком. На iPhone используется сенсорное управление; на компьютере — WASD и мышь.</p>
+      <div class="specs"><span>iPhone Safari · iOS 27</span><span>WebGL</span><span>Three.js</span><span>HTTP Range</span><span>Локальный кэш</span><span>Сенсорное управление</span></div>
     </section>
-    <footer>Игровой движок BottleShip распространяется по Apache-2.0. Far Cry и её игровые ресурсы принадлежат правообладателям. Демоверсия используется с разрешения правообладателя и размещена в Vercel Blob.</footer>
+    <footer>Far Cry и её игровые ресурсы принадлежат правообладателям. Демоверсия используется с разрешения правообладателя. BottleShip доступен как резервный вариант.</footer>
   </main>
 </body>
 </html>

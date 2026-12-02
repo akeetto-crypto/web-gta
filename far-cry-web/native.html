@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#101a19" />
+  <title>Far Cry — Browser Edition</title>
+</head>
+<body>
+  <div id="game">
+    <canvas id="scene" aria-label="Far Cry Research island"></canvas>
+    <div class="top-hud"><div class="brand">FAR CRY <span>RESEARCH</span></div><div id="status">ПОДГОТОВКА</div></div>
+    <div id="loading" class="loading"><div class="spinner"></div><strong id="loading-title">Запуск Far Cry</strong><span id="loading-detail">Подключение к игровым ресурсам…</span><div class="progress"><i id="progress"></i></div></div>
+    <div class="crosshair"><i></i><b></b></div>
+    <div class="bottom-hud"><span id="position">RESEARCH ISLAND</span><span id="cache">КЭШ: 0 МБ</span></div>
+    <div class="touch-controls" id="touch-controls">
+      <div class="move-pad"><button data-key="forward">▲</button><div><button data-key="left">◀</button><button data-key="back">▼</button><button data-key="right">▶</button></div><button class="sprint" data-key="sprint">БЕГ</button></div>
+      <div class="look-hint">ПРОВЕДИТЕ ДЛЯ ОБЗОРА</div>
+    </div>
+    <div id="error" class="error hidden"></div>
+  </div>
+  <script type="module" src="/src/native.ts"></script>
+</body>
+</html>

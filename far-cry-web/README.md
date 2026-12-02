@@ -1,65 +1,32 @@
-# Far Cry — Web Edition
+# Far Cry Web Edition
 
-Browser build of the original Far Cry (2004), based on BottleShip 0.8.0.
+Браузерный порт Research Demo 2 для iPhone Safari и настольных браузеров. Основная цель — архитектура как у web-gta: собственный браузерный рендерер и игровые системы, потоковая загрузка ресурсов и локальный кэш вместо запуска Windows-версии через эмулятор.
 
-## Runtime
+## Текущая архитектура
 
-The production build downloads and builds the pinned upstream BottleShip release at build time:
+- /native/ — новый браузерный прототип на Three.js/WebGL.
+- /player/ — резервный запуск Windows-версии через BottleShip 0.8.
+- Оригинальный WGB лежит в Vercel Blob. Клиент читает его ZIP-каталог и вложенные PAK-файлы через HTTP Range.
+- Потоковый слой получает выровненные блоки по 256 KiB и сохраняет их в Cache Storage. При следующем посещении уже сохранённые блоки читаются локально.
+- В первом этапе загружаются только land_map.h16, cover_low.dds и leveldata.xml из Levels/Research/level.pak.
 
-- Upstream: https://github.com/jenissimo/bottleship
-- Pinned version: `v0.8.0`
-- Upstream license: Apache-2.0
-- Runtime: x86 emulation in WebAssembly, Win32/Direct3D 9 HLE, WebGPU, WebAudio, OPFS
-- Mobile: BottleShip 0.8 documents iOS/iPadOS 27 JIT and touch-control support
+Тест выборочной загрузки Research: около 2.66 MiB сетевых данных из WGB размером 574.9 MiB. Это замер чтения каталога, карты высот, цветовой карты и XML уровня, а не объём всех ресурсов будущей игры.
 
-BottleShip's compatibility list marks the full Far Cry as `playable`. The original Far Cry Research Demo 2 is also listed separately; its Research level has been checked with terrain, water and distance fog. The compatibility label means the game reaches gameplay, not that every mission and every device has been independently tested.
+## Состояние браузерного порта
 
-Upstream compatibility notes:
-- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/compatibility.md
-- https://github.com/jenissimo/bottleship/blob/v0.8.0/docs/releases/0.8.md
+Сейчас реализованы потоковое чтение ZIP/PAK, декодирование DDS, построение ландшафта Research, вода, освещение, камера от первого лица, WASD/мышь и сенсорное управление.
 
-## Build
+Пока не реализованы: размещённые объекты и растительность, полноценные модели персонажа и оружия, коллизии мира, физика, NPC/AI, стрельба, миссии, звук и сохранения. Поэтому /native/ пока является ранним игровым прототипом, а не полной заменой оригинальной Far Cry.
 
-Vercel uses `npm run build`, which runs `scripts/build-bottleship.sh`.
+## Разработка и сборка
 
-The script:
-1. Installs Bun if it is not already available.
-2. Clones BottleShip `v0.8.0` including its v86 submodule.
-3. Builds the player under `/player/`.
-4. Removes the upstream public-game catalog because the WGB demo bundles are hosted separately and are not included in this repository.
-5. Copies the required public runtime assets to the site root (BottleShip uses root-relative URLs for BIOS and WASM resources).
-6. Creates a Far Cry landing page at `/`.
+npm install
+npm run build:native
 
-To override the upstream version for a controlled test, set `BOTTLESHIP_REF` before running the build.
+Полная сборка Vercel запускает scripts/build-bottleship.sh: собирает резервный BottleShip player, затем браузерный прототип и помещает их соответственно в dist/player/ и dist/native/.
 
-## Deploy requirements
+Для WebGL-версии используются @gmvjs/core для ZIP/PAK и DDS-декодирования и three для рендеринга. @gmvjs/cryengine1 остаётся источником парсеров форматов CryEngine 1 для следующих этапов.
 
-The site must send:
+## Игровые ресурсы
 
-- `Cross-Origin-Opener-Policy: same-origin`
-- `Cross-Origin-Embedder-Policy: require-corp`
-
-These headers are configured in `vercel.json` and are required for SharedArrayBuffer. The static host must serve WASM assets with appropriate MIME types. The original game files are not included in the repository or deployment.
-
-## Import the full game
-
-Open the player at `/player/` and choose **Add game**. The GOG product ID `1207658750` has an initial override profile: Windows XP, 1024 × 768 × 32-bit and 512 MB guest RAM. This is a starting configuration and still needs testing against the exact installer and iPhone hardware.
-
-Supported inputs:
-
-- A supported GOG offline installer (select the setup EXE and every matching BIN part together, preserving their filenames).
-- A BottleShip `.wgb` bundle created from an installed copy of the game.
-
-For an iPhone, a single WGB file is the most practical way to transfer an installed Windows game. Create the bundle on the Windows PC with BottleShip's `tools/make-wgb.ts`, then move the WGB to the iPhone's Files app and import it in Safari.
-
-BottleShip stores the imported game and writable save overlay locally in OPFS. Browser storage quota applies; leave substantial free storage before importing a multi-gigabyte game.
-
-## Known caveat
-
-BottleShip's source documents a Far Cry shader-compilation limitation: the game invokes its bundled x86 `fxc.exe` to compile shader permutations, while the browser runtime does not run that helper process. Without a suitable precompiled shader cache, the world can render without its normal shading even though the menus and gameplay run. The public Research Demo 2 bundle is documented as including a shader cache and AMD adapter profile. Full-game graphics therefore need a real-device test with the exact game build and its shader cache.
-
-## Security and assets
-
-- No commercial game files, installers, WGB bundles, or original Far Cry assets are committed here.
-- User-selected files are processed locally by BottleShip.
-- Do not upload game data to GitHub or Vercel.
+Демоархив используется с разрешения правообладателя и размещён в Vercel Blob. Коммерческие игровые файлы не хранятся в GitHub. BottleShip остаётся резервным вариантом запуска Windows-сборки.
