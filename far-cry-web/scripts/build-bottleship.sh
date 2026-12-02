@@ -108,7 +108,8 @@ cat > public/games-catalog.json <<'CATALOG'
     "os": "Windows XP",
     "render": "Direct3D 9",
     "status": "ready",
-    "enabled": true
+    "enabled": true,
+    "io": { "mode": "stream" }
   }
 ]
 CATALOG
