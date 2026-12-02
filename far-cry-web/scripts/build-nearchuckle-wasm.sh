@@ -6,9 +6,8 @@ if [ -n "$RUNNER_TEMP" ]; then WORK="$RUNNER_TEMP/far-cry-wasm-build"; fi
 SRC="$WORK/nearchuckle"
 GL4ES="$WORK/gl4es"
 OUT="$ROOT/wasm-port/out"
-JOBS="$JOBS"
-if [ -z "$JOBS" ]; then JOBS=2; fi
-if [ -z "$EMSDK" ]; then echo "Activate Emscripten SDK first"; exit 1; fi
+JOBS="${JOBS:-2}"
+if [ -z "${EMSDK:-}" ]; then echo "Activate Emscripten SDK first"; exit 1; fi
 source "$EMSDK/emsdk_env.sh"
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT"
@@ -27,6 +26,20 @@ emcmake cmake -S "$GL4ES" -B "$WORK/build-gl4es" \
 cmake --build "$WORK/build-gl4es" --parallel "$JOBS"
 GL4ES_LIB="$GL4ES/lib/libGL.a"
 test -f "$GL4ES_LIB"
+
+# CrySoundSystem uses Ogg/Vorbis; OpenAL is supplied by Emscripten.
+git clone --depth 1 https://github.com/xiph/ogg.git "$WORK/ogg"
+emcmake cmake -S "$WORK/ogg" -B "$WORK/build-ogg" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$WORK/deps" \
+  -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF -DBUILD_TESTING=OFF
+cmake --build "$WORK/build-ogg" --target install --parallel "$JOBS"
+
+git clone --depth 1 https://github.com/xiph/vorbis.git "$WORK/vorbis"
+emcmake cmake -S "$WORK/vorbis" -B "$WORK/build-vorbis" \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$WORK/deps" \
+  -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF \
+  -DOGG_INCLUDE_DIR="$WORK/deps/include" -DOGG_LIBRARY="$WORK/deps/lib/libogg.a"
+cmake --build "$WORK/build-vorbis" --target install --parallel "$JOBS"
 
 python3 - "$SRC" <<'PY'
 from pathlib import Path
@@ -132,6 +145,7 @@ PY
 
 emcmake cmake -S "$SRC" -B "$WORK/build-farcry" \
   -DCMAKE_BUILD_TYPE=Release -DGL4ES_LIB="$GL4ES_LIB" \
+  -DCMAKE_PREFIX_PATH="$WORK/deps" -DCMAKE_LIBRARY_PATH="$WORK/deps/lib" -DCMAKE_INCLUDE_PATH="$WORK/deps/include" \
   -DDISABLE_CG=ON -DDISABLE_FFMPEG=ON \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build "$WORK/build-farcry" --parallel "$JOBS"
