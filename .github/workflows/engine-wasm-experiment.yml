@@ -40,14 +40,17 @@ jobs:
           ninja --version
 
       - name: Cache SDL3 WebAssembly build
+        id: sdl3-cache
         uses: actions/cache@v4
         with:
           path: |
             engine/build-sdl
             engine/wasm-deps
-          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04
+            engine/Externals/SDL/include/SDL3
+          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-v2
 
       - name: Build SDL3 for WebAssembly
+        if: steps.sdl3-cache.outputs.cache-hit != 'true'
         timeout-minutes: 25
         run: |
           git clone --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
