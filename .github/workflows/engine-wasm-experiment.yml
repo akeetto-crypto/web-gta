@@ -358,7 +358,7 @@ jobs:
                   "pPrimaryWeapon": ("!= NULL", "!= 0"),
               },
               "ScriptObjectGame.cpp": {"pLevelDataXML": ("!= NULL", "!= 0")},
-              "StringTableMgr.cpp": {"pDataList": ("== NULL", "== 0")},
+              "StringTableMgr.cpp": {"pDataList": ("==NULL", "==0")},
               "XSystemBase.cpp": {
                   "pDoc": ("!= NULL", "!= 0"),
                   "pNodes": ("!= NULL", "!= 0"),
