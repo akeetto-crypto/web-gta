@@ -113,7 +113,7 @@ jobs:
 
           objman = Path("engine/SourceCode/Cry3DEngine/ObjManDrawEntity.cpp")
           text = objman.read_text()
-          old_position = """\t\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
+          old_position = """\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
           new_position = """\t\t\t\tVec3d wasmEntityPos(pEntityRnd->GetPos());
           \t\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
           if text.count(old_position) != 1:
