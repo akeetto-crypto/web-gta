@@ -165,8 +165,8 @@ jobs:
 
           roots = [Path("engine/SourceCode")]
           extensions = {".h", ".hpp", ".cpp", ".c", ".cc"}
-          declaration = re.compile(r"_smart_ptr\\s*<[^;\\n]+?>\\s*(\\w+)\\s*(?:[;=,\\[])" )
-          suspicious = re.compile(r"(?:==|!=)\\s*(?:NULL|0)\\b|\\b(?:NULL|0)\\s*(?:==|!=)")
+          declaration = re.compile(r"_smart_ptr\s*<[^;\n]+?>\s*(\w+)\s*(?:[;=,\[])" )
+          suspicious = re.compile(r"(?:==|!=)\s*(?:NULL|0)\b|\b(?:NULL|0)\s*(?:==|!=)")
           findings = []
           files = [p for root in roots for p in root.rglob("*") if p.suffix in extensions]
           for path in files:
@@ -178,13 +178,13 @@ jobs:
               for line in lines:
                   smart_names.update(declaration.findall(line))
               for number, line in enumerate(lines, 1):
-                  if suspicious.search(line) and any(re.search(r"\\b" + re.escape(name) + r"\\b", line) for name in smart_names):
+                  if suspicious.search(line) and any(re.search(r"\b" + re.escape(name) + r"\b", line) for name in smart_names):
                       findings.append(f"{path}:{number}: {line.strip()}")
-                  if re.search(r"(?:\\*\\w+|[\\w.>]+\\.(?:back|front)\\(\\))\\s*(?:==|!=)\\s*(?:NULL|0)\\b", line):
+                  if re.search(r"(?:\*\w+|[\w.>]+\.(?:back|front)\(\))\s*(?:==|!=)\s*(?:NULL|0)\b", line):
                       findings.append(f"{path}:{number}: {line.strip()}")
           if findings:
               print("Potential smart-pointer NULL comparisons detected before compilation:")
-              print("\\n".join(sorted(set(findings))))
+              print("\n".join(sorted(set(findings))))
               raise SystemExit(1)
           print(f"Preflight passed: scanned {len(files)} C/C++ source files; no known smart-pointer NULL comparison patterns remain.")
           PY
