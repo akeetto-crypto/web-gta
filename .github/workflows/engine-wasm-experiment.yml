@@ -30,7 +30,7 @@ jobs:
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 5.0.1
+          version: 3.1.74
           actions-cache-folder: emsdk-cache
 
       - name: Report toolchain
@@ -45,7 +45,7 @@ jobs:
           path: |
             engine/build-sdl
             engine/wasm-deps
-          key: sdl3-3.4.22-emscripten-5.0.1-ubuntu-24.04
+          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04
 
       - name: Build SDL3 for WebAssembly
         run: |
@@ -426,7 +426,7 @@ jobs:
       - name: Enable compiler cache
         uses: hendrikmuhs/ccache-action@v1
         with:
-          key: cryengine-emscripten-5.0.1
+          key: cryengine-emscripten-3.1.74
 
       - name: Configure CryEngine for WebAssembly
         run: |
