@@ -48,6 +48,7 @@ jobs:
           key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04
 
       - name: Build SDL3 for WebAssembly
+        timeout-minutes: 25
         run: |
           git clone --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
           rm -rf engine/Externals/SDL/include/SDL3
@@ -66,6 +67,7 @@ jobs:
           cmake --install engine/build-sdl
 
       - name: Patch legacy CryEngine compile blockers
+        timeout-minutes: 5
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -426,6 +428,7 @@ jobs:
           PY
 
       - name: Preflight legacy C++ and smart-pointer checks
+        timeout-minutes: 5
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -481,6 +484,7 @@ jobs:
           key: cryengine-emscripten-3.1.74
 
       - name: Configure CryEngine for WebAssembly
+        timeout-minutes: 15
         run: |
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -493,6 +497,7 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
+        timeout-minutes: 45
         run: |
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
