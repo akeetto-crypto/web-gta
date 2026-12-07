@@ -591,6 +591,11 @@ jobs:
               raise SystemExit("Expected one BinkSound create callback argument")
           if "BinkSound().create(BinkDecAudioCallbackInt," not in source:
               raise SystemExit("BinkSound create call was not redirected to the int-ABI adapter")
+          old_user_data = "m_player->binkInfo.sampleRate, m_player);"
+          new_user_data = "m_player->binkInfo.sampleRate, (int)(intptr_t)m_player);"
+          if source.count(old_user_data) != 1:
+              raise SystemExit("Expected one Bink user-data pointer argument")
+          source = source.replace(old_user_data, new_user_data, 1)
           path.write_text(source)
 
           PY
