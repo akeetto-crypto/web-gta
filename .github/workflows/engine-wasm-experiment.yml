@@ -159,7 +159,7 @@ jobs:
           # Replace address-of-temporary CVertexBuffer expressions in the OpenGL renderer.
           # The buffer remains alive for the complete DrawTriStrip call.
           import re
-          vertex_buffer_pattern = re.compile(r"&\\s*\\(?CVertexBuffer\\s*\\(([^,\\n]+),\\s*(VERTEX_FORMAT_[A-Z0-9_]+)\\)\\)?")
+          vertex_buffer_pattern = re.compile(r"&\s*\(?CVertexBuffer\s*\(([^,\n]+),\s*(VERTEX_FORMAT_[A-Z0-9_]+)\)\)?")
           for relative in [
               "RenderDll/XRenderOGL/GLRERender.cpp",
               "RenderDll/XRenderOGL/GLScreenRender.cpp",
@@ -175,18 +175,14 @@ jobs:
                       patched_lines.append(line)
                       continue
                   indent = line[:len(line) - len(line.lstrip())]
+                  declarations = []
                   for match in reversed(matches):
                       count += 1
                       name = f"wasmVertexBuffer{count}"
                       declaration = f"CVertexBuffer {name}({match.group(1).strip()},{match.group(2)});"
                       line = line[:match.start()] + "&" + name + line[match.end():]
-                      patched_lines.append(indent + declaration + "\\n") if False else None
-                      # Keep declarations in source order before the draw statement.
-                      if "declarations" not in locals():
-                          declarations = []
-                      declarations.insert(0, indent + declaration + "\\n")
+                      declarations.insert(0, indent + declaration + "\n")
                   patched_lines.extend(declarations)
-                  declarations = []
                   patched_lines.append(line)
               if count == 0:
                   raise SystemExit(f"Expected temporary CVertexBuffer expressions in {relative}")
@@ -197,7 +193,7 @@ jobs:
               path = Path("engine/SourceCode/CrySystem/zlib") / filename
               text = path.read_text()
               if '#include <unistd.h>' not in text:
-                  text = text.replace('#include "gzguts.h"', '#include "gzguts.h"\\n#if defined(__EMSCRIPTEN__)\\n#include <unistd.h>\\n#endif', 1)
+                  text = text.replace('#include "gzguts.h"', '#include "gzguts.h"\n#if defined(__EMSCRIPTEN__)\n#include <unistd.h>\n#endif', 1)
               path.write_text(text)
 
           ref_stream = Path("engine/SourceCode/CrySystem/RefStreamEngine.cpp")
