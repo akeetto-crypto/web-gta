@@ -477,10 +477,13 @@ jobs:
               "GameEquipPacks.cpp": [
                   ("while ((pCurItemList = pItemList->nextNode()) != NULL)", "while (pCurItemList = pItemList->nextNode())"),
                   ("while ((pCurItem = pItems->nextNode()) != NULL)", "while (pCurItem = pItems->nextNode())"),
+                  ("while ((pCurItem = pItems->nextNode()) != 0)", "while (pCurItem = pItems->nextNode())"),
                   ("if(pPrimaryWeapon!=NULL)", "if(pPrimaryWeapon)"),
+                  ("if(pPrimaryWeapon!=0)", "if(pPrimaryWeapon)"),
               ],
               "StringTableMgr.cpp": [
                   ("pDataList == NULL", "!pDataList"),
+                  ("pDataList == 0", "!pDataList"),
               ],
           }
           for filename, replacements in game_fixes.items():
@@ -494,13 +497,16 @@ jobs:
 
           path = Path("engine/SourceCode/CrySystem/CryPak.cpp")
           source = path.read_text()
-          for before, after in [
-              ("pFileData != NULL", "pFileData"),
-              ("return NULL;", "return CCachedFileDataPtr();"),
-          ]:
-              if before not in source:
-                  raise SystemExit(f"Missing CryPak expression: {before}")
-              source = source.replace(before, after)
+          if "pFileData != NULL" not in source:
+              raise SystemExit("Missing CryPak cached-file pointer comparison")
+          source = source.replace("pFileData != NULL", "pFileData", 1)
+          signature = "CCachedFileDataPtr CCryPak::GetFileData(const char* szName)"
+          start = source.index(signature)
+          end = source.index("\n}", start)
+          function = source[start:end]
+          if function.count("return NULL;") != 1:
+              raise SystemExit("Expected one NULL return in GetFileData")
+          source = source[:start] + function.replace("return NULL;", "return CCachedFileDataPtr();", 1) + source[end:]
           path.write_text(source)
 
           path = Path("engine/SourceCode/CrySystem/RefReadStream.cpp")
@@ -518,7 +524,8 @@ jobs:
               return BinkDecAudioCallback(pStream, pBuffer, nLength, (void*)(intptr_t)nParam);
           }"""
           # Do not introduce a recursive overload: use a dedicated adapter name.
-          new = """static signed char BinkDecAudioCallbackInt(CS_STREAM* pStream, void* pBuffer, int nLength, int nParam)
+          new = """signed char BinkDecAudioCallback(CS_STREAM* pStream, void* pBuffer, int nLength, void* nParam);
+          static signed char BinkDecAudioCallbackInt(CS_STREAM* pStream, void* pBuffer, int nLength, int nParam)
           {
               return BinkDecAudioCallback(pStream, pBuffer, nLength, (void*)(intptr_t)nParam);
           }
