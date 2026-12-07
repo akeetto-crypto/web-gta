@@ -169,6 +169,37 @@ jobs:
               raise SystemExit("Expected LipSync read-stream smart-pointer checks were not found exactly once")
           lipsync.write_text(text.replace(old_stream_check, new_stream_check, 1))
 
+          # Use the standard va_arg traversal instead of byte arithmetic on va_list.
+          # The legacy implementation assumes va_list is a raw char pointer, which is
+          # invalid with Emscripten/Clang on this target.
+          action_input = Path("engine/SourceCode/CryGame/GameActionInput.cpp")
+          text = action_input.read_text()
+          old_varargs = """#if defined(LINUX64)
+	char *sActionMapName=va_arg(v, char*);
+	while (*sActionMapName)
+	{
+		Info.vecSetToActionMap.push_back(string(sActionMapName));
+		sActionMapName=va_arg(v, char*);
+	}
+#else
+	char *sActionMapName=*(char**)v;
+
+	while (*sActionMapName)
+	{
+		Info.vecSetToActionMap.push_back(string(sActionMapName));
+		sActionMapName=*(char**)(v+=sizeof(char*));
+	}
+#endif"""
+          new_varargs = """char *sActionMapName = va_arg(v, char*);
+	while (*sActionMapName)
+	{
+		Info.vecSetToActionMap.push_back(string(sActionMapName));
+		sActionMapName = va_arg(v, char*);
+	}"""
+          if text.count(old_varargs) != 1:
+              raise SystemExit("Expected legacy SetConfigToActionMap va_list block was not found exactly once")
+          action_input.write_text(text.replace(old_varargs, new_varargs, 1))
+
           visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
           text = visarea.read_text()
           old_color = "(float*)&Vec3d(1,1,1)"
