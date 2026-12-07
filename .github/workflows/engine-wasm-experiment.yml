@@ -102,6 +102,14 @@ jobs:
           if text.count(old_lightmap_check) != 1:
               raise SystemExit("Expected Brush lightmap smart-pointer NULL comparison was not found exactly once")
           brush.write_text(text.replace(old_lightmap_check, new_lightmap_check, 1))
+
+          brush_cpp = Path("engine/SourceCode/Cry3DEngine/Brush.cpp")
+          text = brush_cpp.read_text()
+          old_lightmap_condition = "m_arrLMData[nLod].m_pLMData != NULL"
+          new_lightmap_condition = "m_arrLMData[nLod].m_pLMData"
+          if text.count(old_lightmap_condition) != 1:
+              raise SystemExit("Expected Brush.cpp lightmap smart-pointer NULL comparison was not found exactly once")
+          brush_cpp.write_text(text.replace(old_lightmap_condition, new_lightmap_condition, 1))
           PY
 
       - name: Configure CryEngine for WebAssembly
