@@ -223,12 +223,12 @@ jobs:
 
           lipsync = Path("engine/SourceCode/CryEntitySystem/LipSync.cpp")
           text = lipsync.read_text()
-          old_stream_check = "\\n".join([
-              "\\tif (m_pReadStream!=NULL)",
+          old_stream_check = "\n".join([
+              "\tif (m_pReadStream!=NULL)",
               "#else",
-              "\\tif (m_pReadStream!=0)",
+              "\tif (m_pReadStream!=0)",
           ])
-          new_stream_check = "\\tif (m_pReadStream)"
+          new_stream_check = "\tif (m_pReadStream)"
           if text.count(old_stream_check) != 1:
               raise SystemExit("Expected LipSync read-stream smart-pointer checks were not found exactly once")
           lipsync.write_text(text.replace(old_stream_check, new_stream_check, 1))
