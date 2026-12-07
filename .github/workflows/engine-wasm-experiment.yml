@@ -110,6 +110,19 @@ jobs:
           if text.count(old_lightmap_condition) != 1:
               raise SystemExit("Expected Brush.cpp lightmap smart-pointer NULL comparison was not found exactly once")
           brush_cpp.write_text(text.replace(old_lightmap_condition, new_lightmap_condition, 1))
+
+          objman = Path("engine/SourceCode/Cry3DEngine/ObjManDrawEntity.cpp")
+          text = objman.read_text()
+          old_position = """\t\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
+          new_position = """\t\t\t\tVec3d wasmEntityPos(pEntityRnd->GetPos());
+          \t\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
+          if text.count(old_position) != 1:
+              raise SystemExit("Expected terrain shadow call was not found exactly once")
+          text = text.replace(old_position, new_position, 1)
+          old_temporary = "&Vec3d(pEntityRnd->GetPos())"
+          if text.count(old_temporary) != 1:
+              raise SystemExit("Expected temporary Vec3d address was not found exactly once")
+          objman.write_text(text.replace(old_temporary, "&wasmEntityPos", 1))
           PY
 
       - name: Configure CryEngine for WebAssembly
