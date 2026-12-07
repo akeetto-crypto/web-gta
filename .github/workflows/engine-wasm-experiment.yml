@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: cryengine-wasm-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   configure-and-build:
@@ -38,6 +38,25 @@ jobs:
           emcc -v
           cmake --version
           ninja --version
+
+      - name: Build SDL3 for WebAssembly
+        run: |
+          git clone https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
+          git -C engine/Externals/SDL-source checkout 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          rm -rf engine/Externals/SDL/include/SDL3
+          cp -R engine/Externals/SDL-source/include/SDL3 engine/Externals/SDL/include/SDL3
+          emcmake cmake -S engine/Externals/SDL-source -B engine/build-sdl -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSDL_SHARED=OFF \
+            -DSDL_STATIC=ON \
+            -DSDL_TEST=OFF \
+            -DSDL_EXAMPLES=OFF \
+            -DSDL_INSTALL=ON \
+            -DCMAKE_INSTALL_PREFIX="$PWD/engine/wasm-deps" \
+            -DSDL_X11=OFF \
+            -DSDL_WAYLAND=OFF
+          cmake --build engine/build-sdl --parallel 2
+          cmake --install engine/build-sdl
 
       - name: Patch legacy CryEngine compile blockers
         run: |
@@ -391,8 +410,8 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
             -DCMAKE_C_FLAGS="-O2 -DLINUX32 -D_CPU_ARM -D__linux" \
-            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216"
+            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
         run: |
