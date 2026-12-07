@@ -406,6 +406,31 @@ jobs:
               source = source.replace(old, new, 1)
           xsystem.write_text(source)
 
+          # XSystemBase contains many XML smart-pointer comparisons with NULL/0.
+          # Discover the declared XML pointer variables and normalize every comparison,
+          # including grouped conditions and compact no-space spellings.
+          source = xsystem.read_text()
+          xml_pointer_names = set(re.findall(
+              r"XDOM::IXMLDOM(?:Document|NodeList|Node)Ptr\\s+(\\w+)", source
+          ))
+          for variable in sorted(xml_pointer_names, key=len, reverse=True):
+              pattern = re.compile(
+                  rf"\\b{re.escape(variable)}\\s*(==|!=)\\s*(?:NULL|0)\\b"
+              )
+              source = pattern.sub(
+                  lambda match, name=variable: ("!" if match.group(1) == "==" else "") + name,
+                  source,
+              )
+          if re.search(r"\\b(?:p\\w+)\\s*(?:==|!=)\\s*(?:NULL|0)\\b", source):
+              # The XML pointer declarations above are the only smart pointers
+              # normalized here; retain an explicit guard for the known names.
+              remaining = [name for name in xml_pointer_names if re.search(
+                  rf"\\b{re.escape(name)}\\s*(?:==|!=)\\s*(?:NULL|0)\\b", source
+              )]
+              if remaining:
+                  raise SystemExit("Unpatched XSystemBase XML smart-pointer comparisons: " + ", ".join(sorted(remaining)))
+          xsystem.write_text(source)
+
           # The three-argument overload is ambiguous for NULL; stance is an integer event.
           xplayer = Path("engine/SourceCode/CryGame/XPlayer.cpp")
           text = xplayer.read_text()
@@ -564,6 +589,9 @@ jobs:
           source, call_count = re.subn(call_pattern, r"\1BinkDecAudioCallbackInt\2", source, count=1)
           if call_count != 1:
               raise SystemExit("Expected one BinkSound create callback argument")
+          if "BinkSound().create(BinkDecAudioCallbackInt," not in source:
+              raise SystemExit("BinkSound create call was not redirected to the int-ABI adapter")
+          path.write_text(source)
 
           PY
 
