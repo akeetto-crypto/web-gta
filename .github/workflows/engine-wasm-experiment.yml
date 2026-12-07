@@ -200,6 +200,63 @@ jobs:
               raise SystemExit("Expected legacy SetConfigToActionMap va_list block was not found exactly once")
           action_input.write_text(text.replace(old_varargs, new_varargs, 1))
 
+          # Modern Clang diagnoses legacy smart-pointer comparisons against integer nulls.
+          smart_pointer_fixes = {
+              "GameEquipPacks.cpp": {
+                  "pCurItemList": ("!= NULL", "!= 0"),
+                  "pCurItem": ("!= NULL", "!= 0"),
+                  "pPrimaryWeapon": ("!= NULL", "!= 0"),
+              },
+              "ScriptObjectGame.cpp": {"pLevelDataXML": ("!= NULL", "!= 0")},
+              "StringTableMgr.cpp": {"pDataList": ("== NULL", "== 0")},
+              "XSystemBase.cpp": {
+                  "pDoc": ("!= NULL", "!= 0"),
+                  "pNodes": ("!= NULL", "!= 0"),
+                  "pMaterial": ("!= NULL", "!= 0"),
+                  "pPackListNode": ("!= NULL", "!= 0"),
+                  "pPack": ("!= NULL", "!= 0"),
+                  "pUsedWeapon": ("!= NULL", "!= 0"),
+              },
+          }
+          for filename, variables in smart_pointer_fixes.items():
+              path = Path("engine/SourceCode/CryGame") / filename
+              source = path.read_text()
+              for variable, (positive, legacy_zero) in variables.items():
+                  source = source.replace(f"{variable}{positive}", f"{variable}")
+                  source = source.replace(f"{variable}{legacy_zero}", f"{variable}")
+                  source = source.replace(f"{variable} {positive}", f"{variable}")
+                  source = source.replace(f"{variable} {legacy_zero}", f"{variable}")
+                  source = source.replace(f"{variable}{positive.replace('!=', '==')}", f"!{variable}")
+              path.write_text(source)
+
+          # The three-argument overload is ambiguous for NULL; stance is an integer event.
+          xplayer = Path("engine/SourceCode/CryGame/XPlayer.cpp")
+          text = xplayer.read_text()
+          old_stance_null = "SendScriptEvent(ScriptEvent_StanceChange, NULL)"
+          if text.count(old_stance_null) != 5:
+              raise SystemExit("Expected five stance-change NULL arguments")
+          xplayer.write_text(text.replace(old_stance_null,
+                                          "SendScriptEvent(ScriptEvent_StanceChange, static_cast<int>(0))"))
+
+          # PropertyWriter temporaries cannot have their address taken in standard C++.
+          loading = Path("engine/SourceCode/CryGame/GameLoading.cpp")
+          text = loading.read_text()
+          replacements = [
+              ("t->Dump(&PropertyWriter(t, stm, m_pScriptSystem));",
+               "PropertyWriter wasmTableWriter(t, stm, m_pScriptSystem);\n\t\t\t\tt->Dump(&wasmTableWriter);"),
+              ("if(so->GetValue(\"Properties\", props)) props->Dump(&PropertyWriter(props, stm, m_pScriptSystem));",
+               "if(so->GetValue(\"Properties\", props)) { PropertyWriter wasmPropertiesWriter(props, stm, m_pScriptSystem); props->Dump(&wasmPropertiesWriter); }"),
+              ("if(so->GetValue(\"PropertiesInstance\", propsi)) propsi->Dump(&PropertyWriter(propsi, stm, m_pScriptSystem));",
+               "if(so->GetValue(\"PropertiesInstance\", propsi)) { PropertyWriter wasmPropertiesInstanceWriter(propsi, stm, m_pScriptSystem); propsi->Dump(&wasmPropertiesInstanceWriter); }"),
+              ("if(so->GetValue(\"Events\", events)) events->Dump(&PropertyWriter(events, stm, m_pScriptSystem));",
+               "if(so->GetValue(\"Events\", events)) { PropertyWriter wasmEventsWriter(events, stm, m_pScriptSystem); events->Dump(&wasmEventsWriter); }"),
+          ]
+          for before, after in replacements:
+              if text.count(before) != 1:
+                  raise SystemExit(f"Expected temporary PropertyWriter expression was not found exactly once: {before}")
+              text = text.replace(before, after, 1)
+          loading.write_text(text)
+
           visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
           text = visarea.read_text()
           old_color = "(float*)&Vec3d(1,1,1)"
