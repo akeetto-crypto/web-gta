@@ -251,15 +251,15 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216"
 
       - name: Build CryEngine
-        run: cmake --build engine/build-wasm --parallel 2 -- -k 0
+        run: |
+          set -o pipefail
+          cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
 
       - name: Summarize compiler errors
         if: failure()
         run: |
-          echo "Compiler errors from the build log:"
-          find engine/build-wasm -type f \\( -name '*.log' -o -name 'build.ninja' \\) -print >/dev/null
-          # The full compiler output remains in the Actions log; this step marks the failure context.
-          echo "Inspect the Build CryEngine step for all diagnostics (Ninja keep-going is enabled)."
+          echo "Compiler diagnostics (last 100 matching lines):"
+          grep -E "error:|fatal error:|undefined reference|FAILED:|ninja: error|wasm-ld:" engine/build-wasm/build.log | tail -n 100 || true
 
       - name: Publish WebAssembly build artifact
         if: always()
