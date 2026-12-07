@@ -14,7 +14,17 @@ jobs:
   runner-probe:
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: far-cry-engine-wasm
+
       - name: Confirm runner execution
         run: |
           echo "GitHub Actions runner is available"
           uname -a
+
+      - name: Validate CryEngine workflow syntax
+        run: |
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar -xz actionlint
+          ./actionlint .github/workflows/engine-wasm-experiment.yml
