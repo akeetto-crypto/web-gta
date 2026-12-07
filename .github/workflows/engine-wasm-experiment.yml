@@ -121,6 +121,18 @@ jobs:
               text = text.replace(before, after)
           particle.write_text(text)
 
+          model_state = Path("engine/SourceCode/CryAnimation/CryModelState.cpp")
+          text = model_state.read_text()
+          smart_pointer_fixes = {
+              "*it != NULL": "*it",
+              "m_arrFxTrails.back() == NULL": "!m_arrFxTrails.back()",
+          }
+          for before, after in smart_pointer_fixes.items():
+              if text.count(before) != 1:
+                  raise SystemExit(f"Expected CryModelState smart-pointer comparison was not found exactly once: {before}")
+              text = text.replace(before, after, 1)
+          model_state.write_text(text)
+
           visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
           text = visarea.read_text()
           old_color = "(float*)&Vec3d(1,1,1)"
