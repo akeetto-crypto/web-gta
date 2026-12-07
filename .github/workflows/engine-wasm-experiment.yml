@@ -174,28 +174,32 @@ jobs:
           # invalid with Emscripten/Clang on this target.
           action_input = Path("engine/SourceCode/CryGame/GameActionInput.cpp")
           text = action_input.read_text()
-          old_varargs = """#if defined(LINUX64)
-	char *sActionMapName=va_arg(v, char*);
-	while (*sActionMapName)
-	{
-		Info.vecSetToActionMap.push_back(string(sActionMapName));
-		sActionMapName=va_arg(v, char*);
-	}
-#else
-	char *sActionMapName=*(char**)v;
-
-	while (*sActionMapName)
-	{
-		Info.vecSetToActionMap.push_back(string(sActionMapName));
-		sActionMapName=*(char**)(v+=sizeof(char*));
-	}
-#endif"""
-          new_varargs = """char *sActionMapName = va_arg(v, char*);
-	while (*sActionMapName)
-	{
-		Info.vecSetToActionMap.push_back(string(sActionMapName));
-		sActionMapName = va_arg(v, char*);
-	}"""
+          old_varargs = "\\n".join([
+              "#if defined(LINUX64)",
+              "\\tchar *sActionMapName=va_arg(v, char*);",
+              "\\twhile (*sActionMapName)",
+              "\\t{",
+              "\\t\\tInfo.vecSetToActionMap.push_back(string(sActionMapName));",
+              "\\t\\tsActionMapName=va_arg(v, char*);",
+              "\\t}",
+              "#else",
+              "\\tchar *sActionMapName=*(char**)v;",
+              "",
+              "\\twhile (*sActionMapName)",
+              "\\t{",
+              "\\t\\tInfo.vecSetToActionMap.push_back(string(sActionMapName));",
+              "\\t\\tsActionMapName=*(char**)(v+=sizeof(char*));",
+              "\\t}",
+              "#endif",
+          ])
+          new_varargs = "\\n".join([
+              "char *sActionMapName = va_arg(v, char*);",
+              "\\twhile (*sActionMapName)",
+              "\\t{",
+              "\\t\\tInfo.vecSetToActionMap.push_back(string(sActionMapName));",
+              "\\t\\tsActionMapName = va_arg(v, char*);",
+              "\\t}",
+          ])
           if text.count(old_varargs) != 1:
               raise SystemExit("Expected legacy SetConfigToActionMap va_list block was not found exactly once")
           action_input.write_text(text.replace(old_varargs, new_varargs, 1))
