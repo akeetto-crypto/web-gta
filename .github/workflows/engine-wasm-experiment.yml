@@ -121,6 +121,16 @@ jobs:
               text = text.replace(before, after)
           particle.write_text(text)
 
+          visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
+          text = visarea.read_text()
+          old_color = "(float*)&Vec3d(1,1,1)"
+          if text.count(old_color) != 2:
+              raise SystemExit("Expected two temporary debug-label color vectors")
+          text = text.replace("\t\tfor(int v=0; v<m_lstVisAreas.Count(); v++)",
+                              "\t\tVec3d wasmDebugLabelColor(1,1,1);\n\t\tfor(int v=0; v<m_lstVisAreas.Count(); v++)", 1)
+          text = text.replace(old_color, "(float*)&wasmDebugLabelColor")
+          visarea.write_text(text)
+
           objman = Path("engine/SourceCode/Cry3DEngine/ObjManDrawEntity.cpp")
           text = objman.read_text()
           old_position = """\t\t\tbREAdded = m_pTerrain->RenderAreaLeafBuffers(vPos, fQuadRadius, 0,"""
