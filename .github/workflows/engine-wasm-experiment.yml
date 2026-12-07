@@ -72,6 +72,28 @@ jobs:
           if "register " not in text:
               raise SystemExit("Expected legacy register declarations were not found")
           randgen.write_text(text.replace("register ", ""))
+
+          sound_system = Path("engine/SourceCode/CrySoundSystem/SoundSystem.cpp")
+          text = sound_system.read_text()
+          old_memory_call = "  CS_GetMemoryStats(&nCurrentMemory,&nMaxMemory);"
+          new_memory_call = """  unsigned int wasmCurrentMemory = 0;
+          unsigned int wasmMaxMemory = 0;
+          CS_GetMemoryStats(&wasmCurrentMemory, &wasmMaxMemory);
+          nCurrentMemory = wasmCurrentMemory;
+          nMaxMemory = wasmMaxMemory;"""
+          if text.count(old_memory_call) != 1:
+              raise SystemExit("Expected GetSoundMemoryUsageInfo memory call was not found exactly once")
+          text = text.replace(old_memory_call, new_memory_call, 1)
+          old_alloc_call = "\t\tCS_GetMemoryStats(&nCurrentAlloced, &nMaxAlloced);"
+          new_alloc_call = """\t\tunsigned int wasmCurrentAlloced = 0;
+          unsigned int wasmMaxAlloced = 0;
+          CS_GetMemoryStats(&wasmCurrentAlloced, &wasmMaxAlloced);
+          nCurrentAlloced = wasmCurrentAlloced;
+          nMaxAlloced = wasmMaxAlloced;"""
+          if text.count(old_alloc_call) != 1:
+              raise SystemExit("Expected GetMemoryUsage memory call was not found exactly once")
+          text = text.replace(old_alloc_call, new_alloc_call, 1)
+          sound_system.write_text(text)
           PY
 
       - name: Configure CryEngine for WebAssembly
