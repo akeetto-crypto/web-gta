@@ -136,7 +136,7 @@ jobs:
           def replace_sky_data(match):
               replace_sky_data.index += 1
               name = data_names[replace_sky_data.index - 1]
-              return match.group(1) + "CVertexBuffer " + name + "(data,VERTEX_FORMAT_P3F_TEX2F);\n" + match.group(1) + "gRenDev->DrawTriStrip(&" + name + "," + match.group(2)
+              return match.group(1) + "CVertexBuffer " + name + "(data,VERTEX_FORMAT_P3F_TEX2F);\n" + match.group(1) + "gRenDev->DrawTriStrip(&" + name + "," + match.group(2) + ");"
           replace_sky_data.index = 0
           sky_data_pattern = re.compile(r"(\t\t)gRenDev->DrawTriStrip\(&\(CVertexBuffer \(data,VERTEX_FORMAT_P3F_TEX2F\)\),([46])\);")
           if len(sky_data_pattern.findall(text)) != 5:
@@ -155,6 +155,57 @@ jobs:
                   raise SystemExit(f"Expected temporary sky vertex-buffer call was not found exactly once: {before}")
               text = text.replace(before, after, 1)
           sky.write_text(text)
+
+          # Replace address-of-temporary CVertexBuffer expressions in the OpenGL renderer.
+          # The buffer remains alive for the complete DrawTriStrip call.
+          import re
+          vertex_buffer_pattern = re.compile(r"&\\s*\\(?CVertexBuffer\\s*\\(([^,\\n]+),\\s*(VERTEX_FORMAT_[A-Z0-9_]+)\\)\\)?")
+          for relative in [
+              "RenderDll/XRenderOGL/GLRERender.cpp",
+              "RenderDll/XRenderOGL/GLScreenRender.cpp",
+              "RenderDll/XRenderOGL/GL_Shadows.cpp",
+          ]:
+              path = Path("engine/SourceCode") / relative
+              lines = path.read_text().splitlines(keepends=True)
+              patched_lines = []
+              count = 0
+              for line in lines:
+                  matches = list(vertex_buffer_pattern.finditer(line))
+                  if not matches:
+                      patched_lines.append(line)
+                      continue
+                  indent = line[:len(line) - len(line.lstrip())]
+                  for match in reversed(matches):
+                      count += 1
+                      name = f"wasmVertexBuffer{count}"
+                      declaration = f"CVertexBuffer {name}({match.group(1).strip()},{match.group(2)});"
+                      line = line[:match.start()] + "&" + name + line[match.end():]
+                      patched_lines.append(indent + declaration + "\\n") if False else None
+                      # Keep declarations in source order before the draw statement.
+                      if "declarations" not in locals():
+                          declarations = []
+                      declarations.insert(0, indent + declaration + "\\n")
+                  patched_lines.extend(declarations)
+                  declarations = []
+                  patched_lines.append(line)
+              if count == 0:
+                  raise SystemExit(f"Expected temporary CVertexBuffer expressions in {relative}")
+              path.write_text("".join(patched_lines))
+
+          # Emscripten's POSIX compatibility declarations live in unistd.h.
+          for filename in ("gzlib.c", "gzread.c", "gzwrite.c"):
+              path = Path("engine/SourceCode/CrySystem/zlib") / filename
+              text = path.read_text()
+              if '#include <unistd.h>' not in text:
+                  text = text.replace('#include "gzguts.h"', '#include "gzguts.h"\\n#if defined(__EMSCRIPTEN__)\\n#include <unistd.h>\\n#endif', 1)
+              path.write_text(text)
+
+          ref_stream = Path("engine/SourceCode/CrySystem/RefStreamEngine.cpp")
+          text = ref_stream.read_text()
+          if text.count("return NULL;") < 1:
+              raise SystemExit("Expected Linux CreateEvent NULL return")
+          text = text.replace("return NULL;", "return EVENT_HANDLE();", 1)
+          ref_stream.write_text(text)
 
           randgen = Path("engine/SourceCode/CrySoundSystem/RandGen.cpp")
           text = randgen.read_text()
