@@ -39,10 +39,17 @@ jobs:
           cmake --version
           ninja --version
 
+      - name: Cache SDL3 WebAssembly build
+        uses: actions/cache@v4
+        with:
+          path: |
+            engine/build-sdl
+            engine/wasm-deps
+          key: sdl3-3.4.22-emscripten-5.0.1-ubuntu-24.04
+
       - name: Build SDL3 for WebAssembly
         run: |
-          git clone https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
-          git -C engine/Externals/SDL-source checkout 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          git clone --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
           rm -rf engine/Externals/SDL/include/SDL3
           cp -R engine/Externals/SDL-source/include/SDL3 engine/Externals/SDL/include/SDL3
           emcmake cmake -S engine/Externals/SDL-source -B engine/build-sdl -G Ninja \
