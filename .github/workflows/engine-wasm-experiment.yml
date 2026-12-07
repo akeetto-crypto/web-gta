@@ -1,18 +1,15 @@
 name: CryEngine WASM experiment
 
 on:
-  push:
-    branches:
-      - far-cry-engine-wasm
   pull_request:
     branches:
       - far-cry-web
+      - far-cry-engine-wasm
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Serialize builds instead of cancelling an active compile on every new commit.
 concurrency:
   group: cryengine-wasm-${{ github.ref }}
   cancel-in-progress: false
@@ -22,9 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout web project
-        uses: actions/checkout@v4
-
       - name: Checkout CryEngine 1 source
         uses: actions/checkout@v4
         with:
