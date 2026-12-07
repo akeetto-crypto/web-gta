@@ -69,6 +69,16 @@ jobs:
           cmake --build engine/build-sdl --parallel 2
           cmake --install engine/build-sdl
 
+      - name: Save SDL3 WebAssembly cache
+        if: steps.sdl3-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            engine/build-sdl
+            engine/wasm-deps
+            engine/Externals/SDL/include/SDL3
+          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-v2
+
       - name: Patch legacy CryEngine compile blockers
         timeout-minutes: 5
         run: |
