@@ -42,6 +42,32 @@ jobs:
           cmake --version
           ninja --version
 
+      - name: Patch legacy CryEngine compile blockers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          linux = Path("engine/SourceCode/CryCommon/LinuxSpecific.h")
+          text = linux.read_text()
+          old = "\ttypedef CHandle<int, (int)-1l> HANDLE;"
+          new = "\t#undef HANDLE // Emscripten must use CryEngine's Linux CHandle type\n" + old
+          if old not in text:
+              raise SystemExit("Expected Linux HANDLE typedef was not found")
+          linux.write_text(text.replace(old, new, 1))
+
+          matrix = Path("engine/SourceCode/CryCommon/Cry_Matrix.h")
+          text = matrix.read_text()
+          fixes = {
+              "m.SetMatFromVectors34(vx,vy,vz,pos)": "m.SetMatFromVectors(vx,vy,vz,pos)",
+              "m34.SetRotationZ34(rad,t)": "m34.SetRotationZ(rad,t)",
+          }
+          for before, after in fixes.items():
+              if before not in text:
+                  raise SystemExit(f"Expected legacy matrix typo was not found: {before}")
+              text = text.replace(before, after, 1)
+          matrix.write_text(text)
+          PY
+
       - name: Configure CryEngine for WebAssembly
         run: |
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
