@@ -6,6 +6,9 @@ on:
       - far-cry-engine-wasm
     paths:
       - ".github/workflows/engine-wasm-experiment.yml"
+  pull_request:
+    branches:
+      - far-cry-web
   workflow_dispatch:
 
 permissions:
