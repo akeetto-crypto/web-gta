@@ -138,7 +138,12 @@ jobs:
               name = data_names[replace_sky_data.index - 1]
               return match.group(1) + "CVertexBuffer " + name + "(data,VERTEX_FORMAT_P3F_TEX2F);\n" + match.group(1) + "gRenDev->DrawTriStrip(&" + name + "," + match.group(2)
           replace_sky_data.index = 0
-          text = re.sub(r"(\t\t)gRenDev->DrawTriStrip\(&\(CVertexBuffer \(data,VERTEX_FORMAT_P3F_TEX2F\)\),([46]\);", replace_sky_data, text)
+          sky_data_pattern = re.compile(r"(\t\t)gRenDev->DrawTriStrip\(&\(CVertexBuffer \(data,VERTEX_FORMAT_P3F_TEX2F\)\),([46])\);")
+          if len(sky_data_pattern.findall(text)) != 5:
+              raise SystemExit("Expected five regex-matched sky data-array calls")
+          text = sky_data_pattern.sub(replace_sky_data, text)
+          if replace_sky_data.index != 5:
+              raise SystemExit("Expected all five sky data-array calls to be patched")
           other_calls = [
               ("\tgRenDev->DrawTriStrip(&(CVertexBuffer (m_parrFogLayer->GetElements(),VERTEX_FORMAT_P3F_COL4UB)),m_parrFogLayer->Count());", "\tCVertexBuffer wasmFogBuffer1(m_parrFogLayer->GetElements(),VERTEX_FORMAT_P3F_COL4UB);\n\tgRenDev->DrawTriStrip(&wasmFogBuffer1,m_parrFogLayer->Count());"),
               ("\tgRenDev->DrawTriStrip(&(CVertexBuffer (m_parrFogLayer2->GetElements(),VERTEX_FORMAT_P3F_COL4UB)),m_parrFogLayer2->Count());", "\tCVertexBuffer wasmFogBuffer2(m_parrFogLayer2->GetElements(),VERTEX_FORMAT_P3F_COL4UB);\n\tgRenDev->DrawTriStrip(&wasmFogBuffer2,m_parrFogLayer2->Count());"),
