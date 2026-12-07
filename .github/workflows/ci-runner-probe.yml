@@ -1,0 +1,20 @@
+name: CryEngine CI runner probe
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/ci-runner-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  runner-probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm runner execution
+        run: |
+          echo "GitHub Actions runner is available"
+          uname -a
