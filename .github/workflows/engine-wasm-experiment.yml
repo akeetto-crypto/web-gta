@@ -66,6 +66,12 @@ jobs:
                   raise SystemExit(f"Expected legacy matrix typo was not found: {before}")
               text = text.replace(before, after, 1)
           matrix.write_text(text)
+
+          randgen = Path("engine/SourceCode/CrySoundSystem/RandGen.cpp")
+          text = randgen.read_text()
+          if "register " not in text:
+              raise SystemExit("Expected legacy register declarations were not found")
+          randgen.write_text(text.replace("register ", ""))
           PY
 
       - name: Configure CryEngine for WebAssembly
