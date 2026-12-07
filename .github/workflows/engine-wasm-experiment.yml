@@ -494,10 +494,6 @@ jobs:
                   ("if(pPrimaryWeapon!=NULL)", "if(pPrimaryWeapon)"),
                   ("if(pPrimaryWeapon!=0)", "if(pPrimaryWeapon)"),
               ],
-              "StringTableMgr.cpp": [
-                  ("pDataList == NULL", "!pDataList"),
-                  ("pDataList == 0", "!pDataList"),
-              ],
           }
           for filename, replacements in game_fixes.items():
               path = Path("engine/SourceCode/CryGame") / filename
