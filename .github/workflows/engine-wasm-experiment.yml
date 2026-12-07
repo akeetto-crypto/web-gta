@@ -193,19 +193,19 @@ jobs:
               except OSError:
                   continue
               # Remove comments before checking tokens to avoid matching documentation.
-              source = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", source, flags=re.S)
+              source = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
               checks = [
-                  (r"\\bregister\\s+(?=[A-Za-z_])", "obsolete C++ register storage specifier"),
-                  (r"\\b(?:rdtsc|rdtscp|cpuid)\\b", "x86-only CPU instruction"),
-                  (r"&\\s*Vec[234]d?\\s*\\(", "address of a temporary vector"),
+                  (r"\bregister\s+(?=[A-Za-z_])", "obsolete C++ register storage specifier"),
+                  (r"\b(?:rdtsc|rdtscp|cpuid)\b", "x86-only CPU instruction"),
+                  (r"&\s*Vec[234]d?\s*\(", "address of a temporary vector"),
               ]
               for pattern, description in checks:
                   for match in re.finditer(pattern, source, flags=re.I):
-                      line = source.count("\\n", 0, match.start()) + 1
+                      line = source.count("\n", 0, match.start()) + 1
                       portability_findings.append(f"{path}:{line}: {description}")
           if portability_findings:
               print("Potential WebAssembly portability blockers detected:")
-              print("\\n".join(portability_findings[:200]))
+              print("\n".join(portability_findings[:200]))
               raise SystemExit(1)
           print(f"Preflight passed: scanned {len(files)} C/C++ files for smart-pointer NULL comparisons and selected WASM portability blockers.")
           PY
