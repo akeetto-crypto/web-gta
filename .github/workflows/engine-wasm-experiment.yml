@@ -560,8 +560,8 @@ jobs:
           if source.count(old) != 1:
               raise SystemExit("Expected Bink audio callback definition missing")
           source = source.replace(old, new, 1)
-          call_pattern = r"(BinkSound\\(\\)\\.create\\(\\s*)BinkDecAudioCallback(\\s*,)"
-          source, call_count = re.subn(call_pattern, r"\\1BinkDecAudioCallbackInt\\2", source, count=1)
+          call_pattern = r"(BinkSound\(\)\.create\(\s*)BinkDecAudioCallback(\s*,)"
+          source, call_count = re.subn(call_pattern, r"\1BinkDecAudioCallbackInt\2", source, count=1)
           if call_count != 1:
               raise SystemExit("Expected one BinkSound create callback argument")
 
