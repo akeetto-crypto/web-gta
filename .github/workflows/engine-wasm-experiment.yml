@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - far-cry-web
+      - far-cry-engine-wasm
   workflow_dispatch:
 
 permissions:
