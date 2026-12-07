@@ -221,12 +221,11 @@ jobs:
           for filename, variables in smart_pointer_fixes.items():
               path = Path("engine/SourceCode/CryGame") / filename
               source = path.read_text()
-              for variable, (positive, legacy_zero) in variables.items():
-                  source = source.replace(f"{variable}{positive}", f"{variable}")
-                  source = source.replace(f"{variable}{legacy_zero}", f"{variable}")
-                  source = source.replace(f"{variable} {positive}", f"{variable}")
-                  source = source.replace(f"{variable} {legacy_zero}", f"{variable}")
-                  source = source.replace(f"{variable}{positive.replace('!=', '==')}", f"!{variable}")
+              for variable, (null_operator, zero_operator) in variables.items():
+                  replacement = f"!{variable}" if null_operator.startswith("==") else variable
+                  for operator in (null_operator, zero_operator):
+                      for spacing in ("", " "):
+                          source = source.replace(f"{variable}{spacing}{operator}", replacement)
               path.write_text(source)
 
           # The three-argument overload is ambiguous for NULL; stance is an integer event.
