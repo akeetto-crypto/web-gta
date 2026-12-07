@@ -133,6 +133,13 @@ jobs:
               text = text.replace(before, after, 1)
           model_state.write_text(text)
 
+          entity = Path("engine/SourceCode/CryEntitySystem/Entity.cpp")
+          text = entity.read_text()
+          old_sound_check = "Sound.pSound!=NULL"
+          if text.count(old_sound_check) != 1:
+              raise SystemExit("Expected Entity.cpp sound smart-pointer NULL comparison was not found exactly once")
+          entity.write_text(text.replace(old_sound_check, "Sound.pSound", 1))
+
           visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
           text = visarea.read_text()
           old_color = "(float*)&Vec3d(1,1,1)"
