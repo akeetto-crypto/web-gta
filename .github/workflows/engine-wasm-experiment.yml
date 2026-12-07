@@ -425,6 +425,108 @@ jobs:
           if text.count(old_temporary) != 1:
               raise SystemExit("Expected temporary Vec3d address was not found exactly once")
           objman.write_text(text.replace(old_temporary, "&wasmEntityPos", 1))
+          # Replace ambiguous integer iszero overloads with explicit zero comparisons.
+          physics_fixes = {
+              "CryPhysics/geometry.cpp": [
+                  ("-iszero((intptr_t)pdata1)", "-((intptr_t)pdata1 == 0)"),
+                  ("-iszero((intptr_t)pdata2)", "-((intptr_t)pdata2 == 0)"),
+                  ("-iszero((intptr_t)pparams)", "-((intptr_t)pparams == 0)"),
+              ],
+              "CryPhysics/qhull.cpp": [
+                  ("~-iszero((intptr_t)ptr", "~-((intptr_t)ptr == 0"),
+              ],
+              "CryPhysics/ropeentity.cpp": [
+                  ("iszero((intptr_t)m_pTiedTo[0])", "((intptr_t)m_pTiedTo[0] == 0)"),
+                  ("iszero((intptr_t)m_pTiedTo[1])", "((intptr_t)m_pTiedTo[1] == 0)"),
+              ],
+              "CryPhysics/softentity.cpp": [
+                  ("iszero((intptr_t)pent)", "((intptr_t)pent == 0)"),
+              ],
+              "CryPhysics/utils.cpp": [
+                  ("iszero((intptr_t)pvtx_left-(intptr_t)pvtx_max)", "((intptr_t)pvtx_left == (intptr_t)pvtx_max)"),
+                  ("iszero((intptr_t)pvtx_right-(intptr_t)pvtx_max)", "((intptr_t)pvtx_right == (intptr_t)pvtx_max)"),
+              ],
+          }
+          for relative, replacements in physics_fixes.items():
+              path = Path("engine/SourceCode") / relative
+              source = path.read_text()
+              for before, after in replacements:
+                  if before not in source:
+                      raise SystemExit(f"Missing expected expression in {relative}: {before}")
+                  source = source.replace(before, after)
+              path.write_text(source)
+
+          path = Path("engine/SourceCode/CryPhysics/intersectionchecks.cpp")
+          source = path.read_text()
+          old = "iStart = idxmax3((const real*)&n.abs());"
+          if source.count(old) != 1:
+              raise SystemExit("Expected triangle normal temporary missing")
+          source = source.replace(old, "vectorf wasmAbsNormal = n.abs();\n\tiStart = idxmax3((const real*)&wasmAbsNormal);", 1)
+          path.write_text(source)
+
+          path = Path("engine/SourceCode/CryPhysics/livingentity.cpp")
+          source = path.read_text()
+          old = "CRayGeom aray; aray.CreateRay(pos+R*vectorf(0,0,m_hCyl-m_hPivot),R*vectorf(0,0,-m_hCyl-m_size.x),&(R*vectorf(0,0,-1)));"
+          new = "vectorf wasmRayDirection = R*vectorf(0,0,-1);\n\tCRayGeom aray; aray.CreateRay(pos+R*vectorf(0,0,m_hCyl-m_hPivot),R*vectorf(0,0,-m_hCyl-m_size.x),&wasmRayDirection);"
+          if source.count(old) != 1:
+              raise SystemExit("Expected temporary ray direction missing")
+          path.write_text(source.replace(old, new, 1))
+
+          # Smart pointers must be tested contextually, never compared with integer zero.
+          game_fixes = {
+              "GameEquipPacks.cpp": [
+                  ("while ((pCurItemList = pItemList->nextNode()) != NULL)", "while (pCurItemList = pItemList->nextNode())"),
+                  ("while ((pCurItem = pItems->nextNode()) != NULL)", "while (pCurItem = pItems->nextNode())"),
+                  ("if(pPrimaryWeapon!=NULL)", "if(pPrimaryWeapon)"),
+              ],
+              "StringTableMgr.cpp": [
+                  ("pDataList == NULL", "!pDataList"),
+              ],
+          }
+          for filename, replacements in game_fixes.items():
+              path = Path("engine/SourceCode/CryGame") / filename
+              source = path.read_text()
+              for before, after in replacements:
+                  if before not in source:
+                      raise SystemExit(f"Missing expected smart-pointer expression in {filename}: {before}")
+                  source = source.replace(before, after)
+              path.write_text(source)
+
+          path = Path("engine/SourceCode/CrySystem/CryPak.cpp")
+          source = path.read_text()
+          for before, after in [
+              ("pFileData != NULL", "pFileData"),
+              ("return NULL;", "return CCachedFileDataPtr();"),
+          ]:
+              if before not in source:
+                  raise SystemExit(f"Missing CryPak expression: {before}")
+              source = source.replace(before, after)
+          path.write_text(source)
+
+          path = Path("engine/SourceCode/CrySystem/RefReadStream.cpp")
+          source = path.read_text()
+          if source.count("m_pZipEntry (NULL)") != 1:
+              raise SystemExit("Expected RefReadStream smart-pointer initializer missing")
+          path.write_text(source.replace("m_pZipEntry (NULL)", "m_pZipEntry ()", 1))
+
+          # Match the int user-data ABI used by non-LINUX64 builds.
+          path = Path("engine/SourceCode/CryGame/UIVideoBinkDec.cpp")
+          source = path.read_text()
+          old = "signed char BinkDecAudioCallback(CS_STREAM* pStream, void* pBuffer, int nLength, void* nParam)"
+          new = """signed char BinkDecAudioCallback(CS_STREAM* pStream, void* pBuffer, int nLength, int nParam)
+          {
+              return BinkDecAudioCallback(pStream, pBuffer, nLength, (void*)(intptr_t)nParam);
+          }"""
+          # Do not introduce a recursive overload: use a dedicated adapter name.
+          new = """static signed char BinkDecAudioCallbackInt(CS_STREAM* pStream, void* pBuffer, int nLength, int nParam)
+          {
+              return BinkDecAudioCallback(pStream, pBuffer, nLength, (void*)(intptr_t)nParam);
+          }
+          """ + old
+          if source.count(old) != 1:
+              raise SystemExit("Expected Bink audio callback definition missing")
+          source = source.replace(old, new, 1)
+          source = source.replace("BinkSound().create(BinkDecAudioCallback,", "BinkSound().create(\n#if !defined(LINUX64)\n\t\t\t\t\t\tBinkDecAudioCallbackInt,\n#else\n\t\t\t\t\t\tBinkDecAudioCallback,\n#endif\n", 1)
           PY
 
       - name: Preflight legacy C++ and smart-pointer checks
