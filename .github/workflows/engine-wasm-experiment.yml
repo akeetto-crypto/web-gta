@@ -388,6 +388,26 @@ jobs:
                           source = source.replace(f"{variable}{spacing}{operator}", replacement)
               path.write_text(source)
 
+          # XSystemBase uses XDOM smart-pointer typedefs throughout the file.
+          # Match every declared DOM pointer, including compact spellings such as pDoc!=NULL.
+          xsystem = Path("engine/SourceCode/CryGame/XSystemBase.cpp")
+          source = xsystem.read_text()
+          dom_pointer_names = set(re.findall(
+              r"\b(?:XDOM::)?IXMLDOM\w+Ptr\s+(\w+)", source
+          ))
+          if len(dom_pointer_names) < 20:
+              raise SystemExit("Could not identify the expected XDOM smart-pointer declarations")
+          for variable in sorted(dom_pointer_names, key=len, reverse=True):
+              source = re.sub(
+                  rf"\b{re.escape(variable)}\s*!=\s*(?:NULL|0)\b",
+                  variable, source
+              )
+              source = re.sub(
+                  rf"\b{re.escape(variable)}\s*==\s*(?:NULL|0)\b",
+                  "!" + variable, source
+              )
+          xsystem.write_text(source)
+
           # The three-argument overload is ambiguous for NULL; stance is an integer event.
           xplayer = Path("engine/SourceCode/CryGame/XPlayer.cpp")
           text = xplayer.read_text()
@@ -542,7 +562,7 @@ jobs:
           if source.count(old) != 1:
               raise SystemExit("Expected Bink audio callback definition missing")
           source = source.replace(old, new, 1)
-          source = source.replace("BinkSound().create(BinkDecAudioCallback,", "BinkSound().create(\n#if !defined(LINUX64)\n\t\t\t\t\t\tBinkDecAudioCallbackInt,\n#else\n\t\t\t\t\t\tBinkDecAudioCallback,\n#endif\n", 1)
+          source = source.replace("BinkSound().create(BinkDecAudioCallback,", "BinkSound().create(BinkDecAudioCallbackInt,", 1)
           PY
 
       - name: Preflight legacy C++ and smart-pointer checks
