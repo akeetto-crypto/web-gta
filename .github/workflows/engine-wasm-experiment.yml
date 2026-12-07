@@ -419,8 +419,8 @@ jobs:
             -DDISABLE_CG=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM -sUSE_SDL=3" \
-            -DCMAKE_C_FLAGS="-O2 -DLINUX32 -D_CPU_ARM -D__linux -sUSE_SDL=3" \
+            -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
+            -DCMAKE_C_FLAGS="-O2 -DLINUX32 -D_CPU_ARM -D__linux" \
             -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib" \
             -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
