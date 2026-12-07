@@ -1,0 +1,65 @@
+name: CryEngine WASM experiment
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/engine-wasm-experiment.yml"
+  pull_request:
+    branches:
+      - far-cry-web
+      - far-cry-engine-wasm
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cryengine-wasm-experiment
+  cancel-in-progress: true
+
+jobs:
+  configure-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout web project
+        uses: actions/checkout@v4
+
+      - name: Checkout CryEngine 1 source
+        uses: actions/checkout@v4
+        with:
+          repository: tib-kpl/nearchuckle-android-edition
+          ref: 711186096a35ed9a1c6c2fa61c7642b927bfafd9
+          path: engine
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3 pkg-config
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+
+      - name: Report toolchain
+        run: |
+          emcc -v
+          cmake --version
+          ninja --version
+
+      - name: Configure CryEngine for WebAssembly
+        run: |
+          emcmake cmake -S engine -B engine/build-wasm -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DDISABLE_CG=ON \
+            -DCMAKE_CXX_FLAGS="-O2 -fexceptions" \
+            -DCMAKE_C_FLAGS="-O2" \
+            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216"
+
+      - name: Build CryEngine
+        run: cmake --build engine/build-wasm --parallel 2
