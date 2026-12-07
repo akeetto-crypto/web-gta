@@ -411,21 +411,21 @@ jobs:
           # including grouped conditions and compact no-space spellings.
           source = xsystem.read_text()
           xml_pointer_names = set(re.findall(
-              r"XDOM::IXMLDOM(?:Document|NodeList|Node)Ptr\\s+(\\w+)", source
+              r"XDOM::IXMLDOM(?:Document|NodeList|Node)Ptr\s+(\w+)", source
           ))
           for variable in sorted(xml_pointer_names, key=len, reverse=True):
               pattern = re.compile(
-                  rf"\\b{re.escape(variable)}\\s*(==|!=)\\s*(?:NULL|0)\\b"
+                  rf"\b{re.escape(variable)}\s*(==|!=)\s*(?:NULL|0)\b"
               )
               source = pattern.sub(
                   lambda match, name=variable: ("!" if match.group(1) == "==" else "") + name,
                   source,
               )
-          if re.search(r"\\b(?:p\\w+)\\s*(?:==|!=)\\s*(?:NULL|0)\\b", source):
+          if re.search(r"\b(?:p\w+)\s*(?:==|!=)\s*(?:NULL|0)\b", source):
               # The XML pointer declarations above are the only smart pointers
               # normalized here; retain an explicit guard for the known names.
               remaining = [name for name in xml_pointer_names if re.search(
-                  rf"\\b{re.escape(name)}\\s*(?:==|!=)\\s*(?:NULL|0)\\b", source
+                  rf"\b{re.escape(name)}\s*(?:==|!=)\s*(?:NULL|0)\b", source
               )]
               if remaining:
                   raise SystemExit("Unpatched XSystemBase XML smart-pointer comparisons: " + ", ".join(sorted(remaining)))
