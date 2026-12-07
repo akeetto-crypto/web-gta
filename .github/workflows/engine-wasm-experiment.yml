@@ -86,8 +86,12 @@ jobs:
           # The x86 renderer path contains MSVC inline assembly and cannot target wasm32.
           renderer_cmake = Path("engine/SourceCode/RenderDll/XRenderOGL/CMakeLists.txt")
           text = renderer_cmake.read_text()
-          old_asm_gate = 'if (${ARCH_TYPE} STREQUAL "x86")\\n    add_definitions(-DPROC_INTEL -DDO_ASM)\\nendif()'
-          new_asm_gate = 'if (${ARCH_TYPE} STREQUAL "x86" AND NOT EMSCRIPTEN)\\n    add_definitions(-DPROC_INTEL -DDO_ASM)\\nendif()'
+          old_asm_gate = """if (${ARCH_TYPE} STREQUAL "x86")
+    add_definitions(-DPROC_INTEL -DDO_ASM)
+endif()"""
+          new_asm_gate = """if (${ARCH_TYPE} STREQUAL "x86" AND NOT EMSCRIPTEN)
+    add_definitions(-DPROC_INTEL -DDO_ASM)
+endif()"""
           if text.count(old_asm_gate) != 1:
               raise SystemExit("Expected x86 renderer assembly gate was not found exactly once")
           renderer_cmake.write_text(text.replace(old_asm_gate, new_asm_gate, 1))
@@ -410,7 +414,7 @@ jobs:
       - name: Enable compiler cache
         uses: hendrikmuhs/ccache-action@v1
         with:
-          key: cryengine-emscripten-3.1.74
+          key: cryengine-emscripten-5.0.1
 
       - name: Configure CryEngine for WebAssembly
         run: |
