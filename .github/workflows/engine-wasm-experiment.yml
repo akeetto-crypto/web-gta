@@ -159,6 +159,16 @@ jobs:
               raise SystemExit("Expected Entity.cpp sound smart-pointer NULL comparison was not found exactly once")
           entity.write_text(text.replace(old_sound_check, "Sound.pSound", 1))
 
+          lipsync = Path("engine/SourceCode/CryEntitySystem/LipSync.cpp")
+          text = lipsync.read_text()
+          old_stream_check = """\tif (m_pReadStream!=NULL)
+#else
+\tif (m_pReadStream!=0)"""
+          new_stream_check = """\tif (m_pReadStream)"""
+          if text.count(old_stream_check) != 1:
+              raise SystemExit("Expected LipSync read-stream smart-pointer checks were not found exactly once")
+          lipsync.write_text(text.replace(old_stream_check, new_stream_check, 1))
+
           visarea = Path("engine/SourceCode/Cry3DEngine/VisAreaMan.cpp")
           text = visarea.read_text()
           old_color = "(float*)&Vec3d(1,1,1)"
