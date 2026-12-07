@@ -1,10 +1,14 @@
 name: CryEngine WASM experiment
 
 on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/engine-wasm-experiment.yml"
   pull_request:
     branches:
       - far-cry-web
-      - far-cry-engine-wasm
   workflow_dispatch:
 
 permissions:
