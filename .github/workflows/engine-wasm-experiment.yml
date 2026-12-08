@@ -98,7 +98,6 @@ jobs:
         uses: actions/cache@v4
         with:
           save-always: true
-        with:
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
