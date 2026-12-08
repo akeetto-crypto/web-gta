@@ -805,8 +805,28 @@ jobs:
           if source.count(old_load) != 1:
               raise SystemExit("Expected Emscripten loadLibData function not found exactly once")
           source = source.replace(old_load, new_load, 1)
+
+          # Capture the original stream-reader failure. Emscripten's default wrapper
+          # recursively nests the same URL and hides the underlying exception.
+          old_response = 'if(!response.ok){return Promise.reject(new Error(`${response.status}: ${response.url}`))}'
+          new_response = 'console.log("[data] response",response.status,response.headers.get("Content-Length"),response.url);if(!response.ok){return Promise.reject(new Error(`${response.status}: ${response.url}`))}'
+          if source.count(old_response) != 1:
+              raise SystemExit("Expected data package HTTP response check was not found exactly once")
+          source = source.replace(old_response, new_response, 1)
+
+          old_reader = 'const reader=response.body.getReader();const iterate=()=>reader.read().then(handleChunk).catch(cause=>Promise.reject(new Error(`Unexpected error while handling : ${response.url} ${cause}`,{cause})))'
+          new_reader = 'const reader=response.body.getReader();const iterate=()=>reader.read().then(handleChunk).catch(cause=>{console.error("[data] reader.read failed",cause,cause&&cause.stack);throw new Error(`Unexpected error while handling : ${response.url} ${cause}`,{cause})})'
+          if source.count(old_reader) != 1:
+              raise SystemExit("Expected Emscripten data stream reader was not found exactly once")
+          source = source.replace(old_reader, new_reader, 1)
+
+          old_error = 'function handleError(error){console.error("package error:",error)}'
+          new_error = 'function handleError(error){console.error("[data] package error:",error,error&&error.stack,error&&error.cause)}'
+          if source.count(old_error) != 1:
+              raise SystemExit("Expected Emscripten package error handler was not found exactly once")
+          source = source.replace(old_error, new_error, 1)
           path.write_text(source)
-          print("Instrumented dynamic library requests and dlopen callback pointers")
+          print("Instrumented dynamic library requests, HTTP response, and underlying data stream errors")
           PY
 
       - name: Summarize compiler errors
