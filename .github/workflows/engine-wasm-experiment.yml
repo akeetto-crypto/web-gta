@@ -810,7 +810,7 @@ jobs:
   browser-smoke:
     needs: configure-and-build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - name: Download CryEngine WebAssembly artifact
         uses: actions/download-artifact@v4
@@ -878,8 +878,9 @@ jobs:
               page.on("console", msg => messages.push("console." + msg.type() + ": " + msg.text()));
               page.on("pageerror", error => pageErrors.push(error.stack || String(error)));
               page.on("requestfailed", request => messages.push("requestfailed: " + request.url() + " " + request.failure()?.errorText));
-              await page.goto("http://127.0.0.1:4173/smoke.html", { waitUntil: "domcontentloaded" });
-              await page.waitForTimeout(12000);
+              page.setDefaultTimeout(30000);
+              await page.goto("http://127.0.0.1:4173/smoke.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+              await page.waitForTimeout(20000);
               const state = await page.evaluate(() => {
                 const canvas = document.getElementById("canvas");
                 const gl = canvas.getContext("webgl2");
@@ -919,11 +920,12 @@ jobs:
           JS
 
       - name: Run local HTTP server and browser smoke test
+        timeout-minutes: 3
         run: |
           python3 -m http.server 4173 --directory wasm > /tmp/wasm-http.log 2>&1 &
           SERVER_PID=$!
           trap "kill $SERVER_PID" EXIT
-          node wasm/browser-smoke.cjs
+          timeout --signal=TERM --kill-after=10s 150s node wasm/browser-smoke.cjs
 
       - name: Upload browser smoke diagnostics
         if: failure()
