@@ -226,6 +226,25 @@ jobs:
               raise SystemExit("Expected FarCry executable link declaration was not found exactly once")
           farcry_cmake.write_text(text.replace(old_farcry_link, new_farcry_link, 1))
 
+          # Guard and diagnose the CrySystem entry point before calling it.
+          main_cpp = Path("engine/SourceCode/FARCRY/Main.cpp")
+          text = main_cpp.read_text()
+          old_symbol = '''\t\tif (!pfnCreateSystemInterface)
+          \t\t\tpfnCreateSystemInterface = (PFNCREATESYSTEMINTERFACE)SDL_LoadFunction( g_hSystemHandle,"CreateSystemInterface" );'''
+          new_symbol = '''\t\tif (!pfnCreateSystemInterface)
+          \t\t\tpfnCreateSystemInterface = (PFNCREATESYSTEMINTERFACE)SDL_LoadFunction( g_hSystemHandle,"CreateSystemInterface" );
+          \t\tfprintf(stderr, "[wasm-dlopen] CrySystem handle=%p CreateSystemInterface=%p\\n", (void*)g_hSystemHandle, (void*)pfnCreateSystemInterface);
+          \t\tif (!pfnCreateSystemInterface)
+          \t\t{
+          \t\t\tconst char* symbolError = dlerror();
+          \t\t\tfprintf(stderr, "[wasm-dlopen] missing CreateSystemInterface: %s\\n", symbolError ? symbolError : SDL_GetError());
+          \t\t\tSDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "FarCry Error", "CrySystem loaded but CreateSystemInterface was not found", nullptr);
+          \t\t\treturn false;
+          \t\t}'''
+          if text.count(old_symbol) != 1:
+              raise SystemExit("Expected CrySystem symbol lookup block was not found exactly once")
+          main_cpp.write_text(text.replace(old_symbol, new_symbol, 1))
+
           # The x86 renderer path contains MSVC inline assembly and cannot target wasm32.
           renderer_cmake = Path("engine/SourceCode/RenderDll/XRenderOGL/CMakeLists.txt")
           text = renderer_cmake.read_text()
