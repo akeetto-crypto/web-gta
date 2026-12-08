@@ -97,17 +97,6 @@ jobs:
             engine/Externals/SDL/include/SDL3
           key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-pic-v3
 
-      - name: Restore CryEngine CMake and Ninja cache
-        id: cryengine-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            engine/build-wasm
-            engine/bin/wasm32-Release
-          key: cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-${{ hashFiles('.github/workflows/engine-wasm-experiment.yml') }}
-          restore-keys: |
-            cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-
-
       - name: Patch legacy CryEngine compile blockers
         timeout-minutes: 5
         run: |
@@ -142,6 +131,29 @@ jobs:
           if text.count(old_platform_branch) != 1:
               raise SystemExit("Expected root CMake platform selection was not found exactly once")
           root_cmake.write_text(text.replace(old_platform_branch, new_platform_branch, 1))
+
+          # CMake can accumulate the same SDL3 archive through both directory-level
+          # and target-level dependencies. Deduplicate each module's direct link list.
+          text = root_cmake.read_text()
+          old_subdirs = "add_subdirectory(SourceCode)"
+          new_subdirs = """add_subdirectory(SourceCode)
+
+          foreach(_target IN ITEMS
+              Cry3DEngine CryAISystem CryAnimation CryEntitySystem CryFont
+              CrySoundSystem CryGame CryInput CryMovie CryNetwork CryPhysics
+              CryScriptSystem CrySystem FarCry XRenderOGL XRenderNULL
+          )
+              if (TARGET ${_target})
+                  get_target_property(_links ${_target} LINK_LIBRARIES)
+                  if (_links)
+                      list(REMOVE_DUPLICATES _links)
+                      set_target_properties(${_target} PROPERTIES LINK_LIBRARIES "${_links}")
+                  endif()
+              endif()
+          endforeach()"""
+          if text.count(old_subdirs) != 1:
+              raise SystemExit("Expected SourceCode subdirectory declaration was not found")
+          root_cmake.write_text(text.replace(old_subdirs, new_subdirs, 1))
 
           # FarCry loads CrySystem/CryGame and the other engine subsystems with dlopen.
           # Emscripten therefore needs a MAIN_MODULE executable and a preloaded virtual
@@ -711,6 +723,7 @@ jobs:
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
         run: |
+          rm -rf engine/build-wasm
           rm -f engine/bin/wasm32-Release/FarCry.js engine/bin/wasm32-Release/FarCry.wasm engine/bin/wasm32-Release/FarCry.data
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -727,15 +740,6 @@ jobs:
         run: |
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
-
-      - name: Save CryEngine CMake and Ninja cache
-        if: always() && steps.cryengine-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            engine/build-wasm
-            engine/bin/wasm32-Release
-          key: cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-${{ hashFiles('.github/workflows/engine-wasm-experiment.yml') }}
 
       - name: Summarize compiler errors
         if: failure()
