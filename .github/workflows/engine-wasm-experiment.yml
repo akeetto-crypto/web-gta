@@ -54,19 +54,18 @@ jobs:
           cmake --version
           ninja --version
 
-      - name: Cache SDL3 WebAssembly build
-        id: sdl3-cache
+      - name: Cache SDL3 and Ogg/Vorbis WebAssembly dependencies
+        id: wasm-deps-cache
         uses: actions/cache@v4
         with:
           path: |
-            engine/build-sdl
             engine/wasm-deps
             engine/Externals/SDL/include/SDL3
-          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-pic-v3
+          key: wasm-deps-sdl3-3.4.22-ogg-1.3.5-vorbis-1.3.7-emscripten-3.1.74-pic-v4
 
-      - name: Build SDL3 for WebAssembly
-        if: steps.sdl3-cache.outputs.cache-hit != 'true'
-        timeout-minutes: 25
+      - name: Build SDL3 and Ogg/Vorbis for WebAssembly
+        if: steps.wasm-deps-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 35
         run: |
           git clone --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git engine/Externals/SDL-source
           rm -rf engine/Externals/SDL/include/SDL3
@@ -87,15 +86,52 @@ jobs:
           cmake --build engine/build-sdl --parallel 2
           cmake --install engine/build-sdl
 
-      - name: Save SDL3 WebAssembly cache
-        if: steps.sdl3-cache.outputs.cache-hit != 'true'
+          git clone --depth 1 --branch v1.3.5 https://github.com/xiph/ogg.git engine/wasm-ogg-source
+          emcmake cmake -S engine/wasm-ogg-source -B engine/build-ogg -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_C_FLAGS="-fPIC" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/engine/wasm-deps" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_INCLUDEDIR=include \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DINSTALL_DOCS=OFF \
+            -DINSTALL_PKG_CONFIG_MODULE=OFF
+          cmake --build engine/build-ogg --target ogg --parallel 2
+          cmake --install engine/build-ogg
+
+          git clone --depth 1 --branch v1.3.7 https://github.com/xiph/vorbis.git engine/wasm-vorbis-source
+          emcmake cmake -S engine/wasm-vorbis-source -B engine/build-vorbis -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_C_FLAGS="-fPIC" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/engine/wasm-deps" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_INCLUDEDIR=include \
+            -DCMAKE_PREFIX_PATH="$PWD/engine/wasm-deps" \
+            -DBUILD_SHARED_LIBS=OFF
+          cmake --build engine/build-vorbis --target vorbisfile --parallel 2
+          cmake --install engine/build-vorbis
+
+      - name: Verify WebAssembly audio dependencies
+        run: |
+          for library in libogg.a libvorbis.a libvorbisfile.a; do
+            test -s "engine/wasm-deps/lib/$library" || {
+              echo "Missing WebAssembly dependency: $library"
+              exit 1
+            }
+          done
+          ls -lh engine/wasm-deps/lib/libogg.a engine/wasm-deps/lib/libvorbis.a engine/wasm-deps/lib/libvorbisfile.a
+
+      - name: Save SDL3 and Ogg/Vorbis WebAssembly cache
+        if: steps.wasm-deps-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            engine/build-sdl
             engine/wasm-deps
             engine/Externals/SDL/include/SDL3
-          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-pic-v3
+          key: wasm-deps-sdl3-3.4.22-ogg-1.3.5-vorbis-1.3.7-emscripten-3.1.74-pic-v4
 
       - name: Patch legacy CryEngine compile blockers
         timeout-minutes: 5
@@ -122,6 +158,16 @@ jobs:
                   raise SystemExit(f"Expected legacy matrix typo was not found: {before}")
               text = text.replace(before, after, 1)
           matrix.write_text(text)
+
+          # CrySoundSystem's Linux branch expects Xiph libraries by linker name.
+          # Build them for wasm and link the complete static dependency chain.
+          sound_cmake = Path("engine/SourceCode/CrySoundSystem/CMakeLists.txt")
+          sound_text = sound_cmake.read_text()
+          old_sound_link = "else()\ntarget_link_libraries(${PROJECT_NAME} PUBLIC vorbisfile openal)\nendif()"
+          new_sound_link = "elseif (EMSCRIPTEN)\ntarget_link_libraries(${PROJECT_NAME} PUBLIC vorbisfile vorbis ogg openal)\nelse()\ntarget_link_libraries(${PROJECT_NAME} PUBLIC vorbisfile openal)\nendif()"
+          if sound_text.count(old_sound_link) != 1:
+              raise SystemExit("Expected CrySoundSystem Linux link branch was not found exactly once")
+          sound_cmake.write_text(sound_text.replace(old_sound_link, new_sound_link, 1))
 
           # Emscripten must link the locally built SDL3 static library.
           root_cmake = Path("engine/CMakeLists.txt")
