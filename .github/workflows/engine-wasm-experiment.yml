@@ -780,7 +780,7 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -fPIC -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
             -DCMAKE_C_FLAGS="-O2 -fPIC -DLINUX32 -D_CPU_ARM -D__linux" \
-            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
+            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
             -DCMAKE_SHARED_LINKER_FLAGS="-sSIDE_MODULE=1 -sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
@@ -841,6 +841,7 @@ jobs:
                 window.__engineAbort = null;
                 var Module = {
                   canvas: document.getElementById("canvas"),
+                  INITIAL_MEMORY: 67108864,
                   locateFile: path => "wasm32-Release/" + path,
                   print: (...args) => console.log("[engine]", ...args),
                   printErr: (...args) => console.error("[engine]", ...args),
@@ -986,6 +987,7 @@ jobs:
               window.addEventListener("unhandledrejection",e=>{statusNode.textContent="Ошибка запуска: "+String(e.reason);log(String(e.reason));});
               var Module={
                 canvas:document.getElementById("canvas"),
+                INITIAL_MEMORY:67108864,
                 locateFile:path=>"./wasm32-Release/"+path,
                 print:(...args)=>log(...args),
                 printErr:(...args)=>{log("ERROR:",...args);statusNode.textContent="Движок сообщил об ошибке — подробности ниже";},
