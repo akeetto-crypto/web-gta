@@ -100,6 +100,7 @@ jobs:
       - name: Restore CryEngine CMake and Ninja cache
         id: cryengine-cache
         uses: actions/cache/restore@v4
+        with:
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
