@@ -22,6 +22,7 @@
     window.addEventListener("unhandledrejection",e=>{statusNode.textContent="Ошибка запуска: "+String(e.reason);log(String(e.reason));});
     var Module={
       canvas:document.getElementById("canvas"),
+      INITIAL_MEMORY:67108864,
       locateFile:path=>"./wasm32-Release/"+path,
       print:(...args)=>log(...args),
       printErr:(...args)=>{log("ERROR:",...args);statusNode.textContent="Движок сообщил об ошибке — подробности ниже";},
