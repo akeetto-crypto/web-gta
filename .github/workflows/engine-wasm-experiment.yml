@@ -62,7 +62,7 @@ jobs:
             engine/build-sdl
             engine/wasm-deps
             engine/Externals/SDL/include/SDL3
-          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-v2
+          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-pic-v3
 
       - name: Build SDL3 for WebAssembly
         if: steps.sdl3-cache.outputs.cache-hit != 'true'
@@ -73,6 +73,9 @@ jobs:
           cp -R engine/Externals/SDL-source/include/SDL3 engine/Externals/SDL/include/SDL3
           emcmake cmake -S engine/Externals/SDL-source -B engine/build-sdl -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCMAKE_C_FLAGS="-fPIC" \
+            -DCMAKE_CXX_FLAGS="-fPIC" \
             -DSDL_SHARED=OFF \
             -DSDL_STATIC=ON \
             -DSDL_TEST=OFF \
@@ -92,12 +95,11 @@ jobs:
             engine/build-sdl
             engine/wasm-deps
             engine/Externals/SDL/include/SDL3
-          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-v2
+          key: sdl3-3.4.22-emscripten-3.1.74-ubuntu-24.04-pic-v3
 
       - name: Restore CryEngine CMake and Ninja cache
-        uses: actions/cache@v4
-        with:
-          save-always: true
+        id: cryengine-cache
+        uses: actions/cache/restore@v4
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
@@ -724,6 +726,15 @@ jobs:
         run: |
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
+
+      - name: Save CryEngine CMake and Ninja cache
+        if: always() && steps.cryengine-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            engine/build-wasm
+            engine/bin/wasm32-Release
+          key: cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-${{ hashFiles('.github/workflows/engine-wasm-experiment.yml') }}
 
       - name: Summarize compiler errors
         if: failure()
