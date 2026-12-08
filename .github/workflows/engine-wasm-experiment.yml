@@ -138,7 +138,7 @@ jobs:
           root_cmake = Path("engine/CMakeLists.txt")
           text = root_cmake.read_text()
           old_platform_branch = "elseif (CMAKE_SIZEOF_VOID_P EQUAL 8)\n    set(ARCH_TYPE \"x64\")"
-          new_platform_branch = "elseif (EMSCRIPTEN)\n    set(ARCH_TYPE \"wasm32\")\n    link_directories(\"${CMAKE_SOURCE_DIR}/wasm-deps/lib\")\n    link_libraries(SDL3)\nelseif (CMAKE_SIZEOF_VOID_P EQUAL 8)\n    set(ARCH_TYPE \"x64\")"
+          new_platform_branch = "elseif (EMSCRIPTEN)\n    set(ARCH_TYPE \"wasm32\")\n    link_directories(\"${CMAKE_SOURCE_DIR}/wasm-deps/lib\")\nelseif (CMAKE_SIZEOF_VOID_P EQUAL 8)\n    set(ARCH_TYPE \"x64\")"
           if text.count(old_platform_branch) != 1:
               raise SystemExit("Expected root CMake platform selection was not found exactly once")
           root_cmake.write_text(text.replace(old_platform_branch, new_platform_branch, 1))
