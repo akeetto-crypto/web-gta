@@ -85,9 +85,9 @@ jobs:
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
-          key: cryengine-wasm-\${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-\${{ hashFiles('.github/workflows/engine-wasm-experiment.yml') }}
+          key: cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-${{ hashFiles('.github/workflows/engine-wasm-experiment.yml') }}
           restore-keys: |
-            cryengine-wasm-\${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-
+            cryengine-wasm-${{ runner.os }}-emscripten-3.1.74-src-711186096a35ed9a1c6c2fa61c7642b927bfafd9-
 
       - name: Patch legacy CryEngine compile blockers
         timeout-minutes: 5
