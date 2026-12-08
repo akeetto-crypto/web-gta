@@ -789,6 +789,26 @@ jobs:
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
 
+      - name: Instrument Emscripten dynamic loader diagnostics
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("engine/bin/wasm32-Release/FarCry.js")
+          source = path.read_text()
+          old = 'function errorCallback(e){var filename=UTF8ToString(handle+36);dlSetError(`\'Could not load dynamic lib: ${filename}\\n${e}`);callUserCallback(()=>getWasmTableEntry(onerror)(handle,user_data))}function successCallback(){callUserCallback(()=>getWasmTableEntry(onsuccess)(handle,user_data))}'
+          new = 'function errorCallback(e){var filename=UTF8ToString(handle+36);console.error("[dlopen] failed",filename,e,"onerror",onerror,"tableLength",wasmTable.length,"entryType",onerror>=0&&onerror<wasmTable.length?typeof wasmTable.get(onerror):"out-of-range");dlSetError(`\'Could not load dynamic lib: ${filename}\\n${e}`);if(onerror>=0&&onerror<wasmTable.length&&typeof wasmTable.get(onerror)==="function"){callUserCallback(()=>getWasmTableEntry(onerror)(handle,user_data))}else{console.error("[dlopen] invalid error callback",onerror)}}function successCallback(){var filename=UTF8ToString(handle+36);console.log("[dlopen] loaded",filename,"onsuccess",onsuccess);callUserCallback(()=>getWasmTableEntry(onsuccess)(handle,user_data))}'
+          if source.count(old) != 1:
+              raise SystemExit("Expected Emscripten dlopen callback block not found exactly once")
+          source = source.replace(old, new, 1)
+          old_load = 'function loadLibData(){if(handle){'
+          new_load = 'function loadLibData(){console.log("[dlopen] requesting",libName,"embedded",!!handle);if(handle){'
+          if source.count(old_load) != 1:
+              raise SystemExit("Expected Emscripten loadLibData function not found exactly once")
+          source = source.replace(old_load, new_load, 1)
+          path.write_text(source)
+          print("Instrumented dynamic library requests and dlopen callback pointers")
+          PY
+
       - name: Summarize compiler errors
         if: failure()
         run: |
