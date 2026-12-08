@@ -806,6 +806,12 @@ jobs:
               raise SystemExit("Expected Emscripten loadLibData function not found exactly once")
           source = source.replace(old_load, new_load, 1)
 
+          old_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{return getWasmTableEntry(index)(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
+          new_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{var entry=getWasmTableEntry(index);if(typeof entry!=="function"){console.error("[indirect-call] invalid invoke_ii",{index,tableLength:wasmTable.length,entry,mirrorLength:wasmTableMirror.length});throw new Error("Invalid WebAssembly function table entry: "+index)}return entry(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
+          if source.count(old_invoke) != 1:
+              raise SystemExit("Expected Emscripten invoke_ii wrapper was not found exactly once")
+          source = source.replace(old_invoke, new_invoke, 1)
+
           # Capture the original stream-reader failure. Emscripten's default wrapper
           # recursively nests the same URL and hides the underlying exception.
           old_response = 'if(!response.ok){return Promise.reject(new Error(`${response.status}: ${response.url}`))}'
