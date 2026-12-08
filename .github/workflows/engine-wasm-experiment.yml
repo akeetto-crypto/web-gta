@@ -114,6 +114,29 @@ jobs:
               raise SystemExit("Expected root CMake platform selection was not found exactly once")
           root_cmake.write_text(text.replace(old_platform_branch, new_platform_branch, 1))
 
+          # FarCry loads CrySystem/CryGame and the other engine subsystems with dlopen.
+          # Emscripten therefore needs a MAIN_MODULE executable and a preloaded virtual
+          # filesystem containing the shared side modules before SDL_LoadObject runs.
+          farcry_cmake = Path("engine/SourceCode/FARCRY/CMakeLists.txt")
+          text = farcry_cmake.read_text()
+          old_farcry_link = "target_link_libraries(${PROJECT_NAME} SDL3 dl)"
+          new_farcry_link = """target_link_libraries(${PROJECT_NAME} SDL3 dl)
+
+          if (EMSCRIPTEN)
+              add_dependencies(${PROJECT_NAME}
+                  Cry3DEngine CryAISystem CryAnimation CryEntitySystem CryFont
+                  CrySoundSystem CryGame CryInput CryMovie CryNetwork CryPhysics
+                  CryScriptSystem CrySystem XRenderOGL XRenderNULL
+              )
+              target_link_options(${PROJECT_NAME} PRIVATE
+                  "--preload-file"
+                  "${CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE}@/"
+              )
+          endif()"""
+          if text.count(old_farcry_link) != 1:
+              raise SystemExit("Expected FarCry executable link declaration was not found exactly once")
+          farcry_cmake.write_text(text.replace(old_farcry_link, new_farcry_link, 1))
+
           # The x86 renderer path contains MSVC inline assembly and cannot target wasm32.
           renderer_cmake = Path("engine/SourceCode/RenderDll/XRenderOGL/CMakeLists.txt")
           text = renderer_cmake.read_text()
@@ -659,14 +682,15 @@ jobs:
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
         run: |
+          rm -rf engine/bin/wasm32-Release
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DDISABLE_CG=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
-            -DCMAKE_C_FLAGS="-O2 -DLINUX32 -D_CPU_ARM -D__linux" \
-            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib" \
+            -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -fPIC -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
+            -DCMAKE_C_FLAGS="-O2 -fPIC -DLINUX32 -D_CPU_ARM -D__linux" \
+            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
             -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
@@ -788,6 +812,12 @@ jobs:
               if (!state.runtimeReady || !state.calledRun) throw new Error("CryEngine did not reach Emscripten runtime/main startup");
               if (state.aborted) throw new Error("CryEngine aborted: " + state.aborted);
               if (pageErrors.length) throw new Error("Browser page exceptions occurred");
+              const loaderFailures = messages.filter(message =>
+                /dynamic linking not enabled|CrySystem\.dll Loading Failed|Failed loading \/\/libCrySystem/i.test(message)
+              );
+              if (loaderFailures.length) {
+                throw new Error("CryEngine dynamic module loading failed: " + loaderFailures.join(" | "));
+              }
             } finally {
               await browser.close();
             }
