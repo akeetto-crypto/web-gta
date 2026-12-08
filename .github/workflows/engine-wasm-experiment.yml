@@ -692,3 +692,126 @@ jobs:
             engine/bin/**/*.data
           if-no-files-found: warn
           retention-days: 7
+
+  browser-smoke:
+    needs: configure-and-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download CryEngine WebAssembly artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: farcry-wasm-build
+          path: wasm
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Prepare browser smoke page
+        run: |
+          cat > wasm/smoke.html <<'HTML'
+          <!doctype html>
+          <html>
+            <head><meta charset="utf-8"><title>CryEngine WASM smoke test</title></head>
+            <body style="margin:0;background:#111">
+              <canvas id="canvas" width="1280" height="720" style="width:100vw;height:100vh"></canvas>
+              <script>
+                window.__engineRuntimeReady = false;
+                window.__engineAbort = null;
+                var Module = {
+                  canvas: document.getElementById("canvas"),
+                  print: (...args) => console.log("[engine]", ...args),
+                  printErr: (...args) => console.error("[engine]", ...args),
+                  onRuntimeInitialized: () => {
+                    window.__engineRuntimeReady = true;
+                    console.log("[engine] runtime initialized");
+                  },
+                  onAbort: reason => {
+                    window.__engineAbort = String(reason);
+                    console.error("[engine] abort", reason);
+                  }
+                };
+              </script>
+              <script src="FarCry.js"></script>
+            </body>
+          </html>
+          HTML
+          cat > wasm/browser-smoke.cjs <<'JS'
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: [
+                "--enable-webgl",
+                "--ignore-gpu-blocklist",
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader"
+              ]
+            });
+            try {
+              const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+              const messages = [];
+              const pageErrors = [];
+              page.on("console", msg => messages.push("console." + msg.type() + ": " + msg.text()));
+              page.on("pageerror", error => pageErrors.push(error.stack || String(error)));
+              page.on("requestfailed", request => messages.push("requestfailed: " + request.url() + " " + request.failure()?.errorText));
+              await page.goto("http://127.0.0.1:4173/smoke.html", { waitUntil: "domcontentloaded" });
+              await page.waitForTimeout(12000);
+              const state = await page.evaluate(() => {
+                const canvas = document.getElementById("canvas");
+                const gl = canvas.getContext("webgl2");
+                return {
+                  runtimeReady: window.__engineRuntimeReady,
+                  calledRun: !!window.Module?.calledRun,
+                  aborted: window.__engineAbort,
+                  wasmMemoryBytes: window.Module?.HEAPU8?.byteLength || 0,
+                  webgl2: !!gl,
+                  renderer: gl?.getParameter(gl.RENDERER) || null
+                };
+              });
+              console.log("BROWSER_SMOKE_STATE=" + JSON.stringify(state));
+              console.log("BROWSER_SMOKE_MESSAGES_BEGIN");
+              console.log(messages.join("\n"));
+              console.log("BROWSER_SMOKE_MESSAGES_END");
+              if (pageErrors.length) {
+                console.error("BROWSER_SMOKE_PAGE_ERRORS=" + JSON.stringify(pageErrors));
+              }
+              if (!state.webgl2) throw new Error("WebGL2 context was not created");
+              if (!state.runtimeReady || !state.calledRun) throw new Error("CryEngine did not reach Emscripten runtime/main startup");
+              if (state.aborted) throw new Error("CryEngine aborted: " + state.aborted);
+              if (pageErrors.length) throw new Error("Browser page exceptions occurred");
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => {
+            console.error(error);
+            process.exit(1);
+          });
+          JS
+
+      - name: Run local HTTP server and browser smoke test
+        run: |
+          python3 -m http.server 4173 --directory wasm > /tmp/wasm-http.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID" EXIT
+          node wasm/browser-smoke.cjs
+
+      - name: Upload browser smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-wasm-browser-smoke-diagnostics
+          path: |
+            /tmp/wasm-http.log
+            wasm/smoke.html
+            wasm/browser-smoke.cjs
+          if-no-files-found: ignore
+          retention-days: 7
