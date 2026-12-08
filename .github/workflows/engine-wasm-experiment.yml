@@ -841,6 +841,7 @@ jobs:
                 window.__engineAbort = null;
                 var Module = {
                   canvas: document.getElementById("canvas"),
+                  locateFile: path => "wasm32-Release/" + path,
                   print: (...args) => console.log("[engine]", ...args),
                   printErr: (...args) => console.error("[engine]", ...args),
                   onRuntimeInitialized: () => {
@@ -983,6 +984,7 @@ jobs:
               window.addEventListener("unhandledrejection",e=>{statusNode.textContent="Ошибка запуска: "+String(e.reason);log(String(e.reason));});
               var Module={
                 canvas:document.getElementById("canvas"),
+                locateFile:path=>"./wasm32-Release/"+path,
                 print:(...args)=>log(...args),
                 printErr:(...args)=>{log("ERROR:",...args);statusNode.textContent="Движок сообщил об ошибке — подробности ниже";},
                 onRuntimeInitialized:()=>{statusNode.textContent="Среда Emscripten запущена. Инициализация CryEngine…";log("Runtime initialized");},
