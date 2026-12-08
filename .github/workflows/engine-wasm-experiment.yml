@@ -110,6 +110,8 @@ jobs:
             -DCMAKE_INSTALL_LIBDIR=lib \
             -DCMAKE_INSTALL_INCLUDEDIR=include \
             -DCMAKE_PREFIX_PATH="$PWD/engine/wasm-deps" \
+            -DOGG_INCLUDE_DIR="$PWD/engine/wasm-deps/include" \
+            -DOGG_LIBRARY="$PWD/engine/wasm-deps/lib/libogg.a" \
             -DBUILD_SHARED_LIBS=OFF
           cmake --build engine/build-vorbis --target vorbisfile --parallel 2
           cmake --install engine/build-vorbis
