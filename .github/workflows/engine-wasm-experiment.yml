@@ -33,6 +33,20 @@ jobs:
           version: 3.1.74
           actions-cache-folder: emsdk-cache
 
+      - name: Enable Emscripten shared side modules in CMake
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          toolchain = Path("$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake")
+          source = toolchain.read_text()
+          old = "set_property(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS FALSE)"
+          new = "set_property(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS TRUE) # CryEngine uses dlopen side modules in the browser build"
+          if source.count(old) != 1:
+              raise SystemExit("Expected Emscripten shared-library disable switch was not found exactly once")
+          toolchain.write_text(source.replace(old, new, 1))
+          print("Enabled CMake SHARED targets for Emscripten side modules")
+          PY
+
       - name: Report toolchain
         run: |
           emcc -v
@@ -692,7 +706,7 @@ jobs:
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
         run: |
-          rm -rf engine/bin/wasm32-Release
+          rm -f engine/bin/wasm32-Release/FarCry.js engine/bin/wasm32-Release/FarCry.wasm engine/bin/wasm32-Release/FarCry.data
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DDISABLE_CG=ON \
@@ -701,7 +715,7 @@ jobs:
             -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -fPIC -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
             -DCMAKE_C_FLAGS="-O2 -fPIC -DLINUX32 -D_CPU_ARM -D__linux" \
             -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
+            -DCMAKE_SHARED_LINKER_FLAGS="-sSIDE_MODULE=1 -sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
         timeout-minutes: 45
