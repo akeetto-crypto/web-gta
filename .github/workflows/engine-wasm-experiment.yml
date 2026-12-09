@@ -1036,8 +1036,13 @@ jobs:
           new = """var _SDL_GL_MakeCurrent = (window, context) => {
             var current = Module['ctx'];
             var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
-            if (handle && GL.makeContextCurrent(handle)) return 0;
-            return -1;
+            var ok = !!(handle && GL.makeContextCurrent(handle));
+            console.error("[webgl-bridge] SDL_GL_MakeCurrent", {
+              window: window, context: context, moduleContext: !!current,
+              handle: handle, currentHandle: GL.currentContext && GL.currentContext.handle,
+              glctx: !!GLctx, ok: ok
+            });
+            return ok ? 0 : -1;
           };"""
           if source.count("var _glFinish = () => GLctx.finish();") != 1:
               raise SystemExit("Expected one generated _glFinish implementation")
@@ -1047,6 +1052,13 @@ jobs:
             if (!GLctx) {
               var current = Module['ctx'];
               var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
+              console.error("[webgl-bridge] glFinish missing context", {
+                moduleContext: !!current, moduleContextKeys: current ? Object.keys(current) : [],
+                canvas: !!(current && current.canvas),
+                canvasContextObject: !!(current && current.canvas && current.canvas.GLctxObject),
+                handle: handle, currentContext: GL.currentContext,
+                contextHandles: Object.keys(GL.contexts || {}), glctx: !!GLctx
+              });
               if (handle) GL.makeContextCurrent(handle);
             }
             if (!GLctx) throw new Error("CryEngine called glFinish without an active WebGL context");
@@ -1357,7 +1369,11 @@ jobs:
                         majorVersion: 2, depth: true, stencil: true, alpha: false, antialias: false
                       });
                       if (!gl) throw new Error("Could not create the initial WebGL2 context");
-                      console.log("[engine] initial WebGL2 context created", gl.getParameter(gl.RENDERER));
+                      console.log("[engine] initial WebGL2 context created", gl.getParameter(gl.RENDERER), {
+                        moduleContext: !!Module.ctx,
+                        contextHandle: Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject && Module.ctx.canvas.GLctxObject.handle,
+                        currentContext: Module.GL && Module.GL.currentContext
+                      });
                     } catch (error) {
                       window.__engineAbort = "WebGL2 initialization failed: " + error;
                       console.error("[engine] WebGL2 initialization failed", error);
