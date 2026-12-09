@@ -1229,12 +1229,12 @@ jobs:
           from pathlib import Path
 
           path = Path("wasm/wasm32-Release/FarCry.js")
+          source = path.read_text()
           old_iterate = "const iterate = () => reader.read().then(handleChunk).catch((cause) => {"
-          new_iterate = old_iterate + '\\n              console.error("[data] handleChunk root cause", cause, cause && cause.stack, "nested", cause && cause.cause, cause && cause.cause && cause.cause.stack);'
+          new_iterate = old_iterate + '\n              console.error("[data] handleChunk root cause", cause, cause && cause.stack, "nested", cause && cause.cause, cause && cause.cause && cause.cause.stack);'
           if source.count(old_iterate) != 1:
               raise SystemExit(f"Expected one data reader catch, found {source.count(old_iterate)}")
           source = source.replace(old_iterate, new_iterate, 1)
-          source = path.read_text()
           old_finish = "this.finish(byteArray);"
           new_finish = 'console.log("[data] request onload", this.name, this.start, this.end, "instanceFinish", typeof this.finish, "prototypeFinish", typeof DataRequest.prototype.finish); DataRequest.prototype.finish.call(this, byteArray);'
           if source.count(old_finish) != 1:
