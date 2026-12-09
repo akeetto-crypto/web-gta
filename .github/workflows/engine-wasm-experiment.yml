@@ -897,6 +897,40 @@ jobs:
           path.write_text(source)
           print(f"Instrumented CSystem::Init: {stage_count} stages, {failure_count} failure exits")
 
+          # Isolate the post-ScriptSystem initialization window without changing control flow.
+          path = Path("engine/SourceCode/CrySystem/SystemInit.cpp")
+          source = path.read_text()
+          signature = "bool CSystem::Init( const SSystemInitParams &params )"
+          start = source.find(signature)
+          end_marker = "\n//////////////////////////////////////////////////////////////////////////\nvoid CSystem::CreateSystemVars()"
+          end = source.find(end_marker, start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not re-isolate CSystem::Init for post-ScriptSystem diagnostics")
+          body = source[start:end]
+          boundary_replacements = [
+              ("CreateSystemVars();",
+               'fprintf(stderr, "[system-init-boundary] before CreateSystemVars\\n"); fflush(stderr);\n\tCreateSystemVars();\n\tfprintf(stderr, "[system-init-boundary] after CreateSystemVars\\n"); fflush(stderr);'),
+              ('SetDevMode(true);',
+               'fprintf(stderr, "[system-init-boundary] before SetDevMode(true)\\n"); fflush(stderr);\n\t\tSetDevMode(true);\n\t\tfprintf(stderr, "[system-init-boundary] after SetDevMode(true)\\n"); fflush(stderr);'),
+              ('SetDevMode(false);',
+               'fprintf(stderr, "[system-init-boundary] before SetDevMode(false)\\n"); fflush(stderr);\n\t\tSetDevMode(false);\n\t\tfprintf(stderr, "[system-init-boundary] after SetDevMode(false)\\n"); fflush(stderr);'),
+              ('LoadConfiguration("system.cfg");',
+               'fprintf(stderr, "[system-init-boundary] before LoadConfiguration system.cfg\\n"); fflush(stderr);\n\tLoadConfiguration("system.cfg");\n\tfprintf(stderr, "[system-init-boundary] after LoadConfiguration system.cfg\\n"); fflush(stderr);'),
+              ('LoadConfiguration("SystemCfgOverride.Cfg");',
+               'fprintf(stderr, "[system-init-boundary] before LoadConfiguration SystemCfgOverride.Cfg\\n"); fflush(stderr);\n\tLoadConfiguration("SystemCfgOverride.Cfg");\n\tfprintf(stderr, "[system-init-boundary] after LoadConfiguration SystemCfgOverride.Cfg\\n"); fflush(stderr);'),
+              ('InitScriptDebugger();',
+               'fprintf(stderr, "[system-init-boundary] before InitScriptDebugger\\n"); fflush(stderr);\n\tInitScriptDebugger();\n\tfprintf(stderr, "[system-init-boundary] after InitScriptDebugger\\n"); fflush(stderr);'),
+              ('OpenBasicPaks();',
+               'fprintf(stderr, "[system-init-boundary] before OpenBasicPaks\\n"); fflush(stderr);\n\tOpenBasicPaks();\n\tfprintf(stderr, "[system-init-boundary] after OpenBasicPaks\\n"); fflush(stderr);')
+          ]
+          for before, after in boundary_replacements:
+              if body.count(before) != 1:
+                  raise SystemExit("Expected exactly one post-ScriptSystem boundary: " + before)
+              body = body.replace(before, after, 1)
+          source = source[:start] + body + source[end:]
+          path.write_text(source)
+          print("Instrumented post-ScriptSystem initialization boundaries")
+
           # Instrument every boundary in InitScriptSystem without changing control flow.
           path = Path("engine/SourceCode/CrySystem/SystemInit.cpp")
           source = path.read_text()
