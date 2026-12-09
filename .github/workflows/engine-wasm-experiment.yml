@@ -956,7 +956,7 @@ jobs:
 
           def parse_module(path):
               data = path.read_bytes()
-              if data[:8] != b"\\x00asm\\x01\\x00\\x00\\x00":
+              if data[:8] != bytes([0, 97, 115, 109, 1, 0, 0, 0]):
                   raise SystemExit(f"Not a WebAssembly module: {path.name}")
               imports = []
               exports = set()
@@ -1047,7 +1047,7 @@ jobs:
                   if module_name == "env" and symbol not in main_exports and symbol not in special_imports:
                       unresolved.append(f"{library.name}: {symbol}")
           if unresolved:
-              raise SystemExit("Unresolved side-module imports:\\n" + "\\n".join(unresolved))
+              raise SystemExit("Unresolved side-module imports:" + chr(10) + chr(10).join(unresolved))
 
           print(f"Verified {len(modules)} side modules, {len(expected_factories)} factory exports, and all main-module imports")
           PY
