@@ -1223,6 +1223,35 @@ jobs:
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
 
+      - name: Diagnose and harden Emscripten data package callbacks
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("wasm/wasm32-Release/FarCry.js")
+          source = path.read_text()
+          old_finish = "this.finish(byteArray);"
+          new_finish = 'console.log("[data] request onload", this.name, this.start, this.end, "instanceFinish", typeof this.finish, "prototypeFinish", typeof DataRequest.prototype.finish); DataRequest.prototype.finish.call(this, byteArray);'
+          if source.count(old_finish) != 1:
+              raise SystemExit(f"Expected one data request finish call, found {source.count(old_finish)}")
+          source = source.replace(old_finish, new_finish, 1)
+
+          old_request = "DataRequest.prototype.requests[files[i].filename].onload();"
+          new_request = """const requestName = files[i].filename;
+              const request = DataRequest.prototype.requests[requestName];
+              if (!request) throw new Error("Missing packaged data request: " + requestName);
+              try { request.onload(); }
+              catch (error) {
+                console.error("[data] request processing failed", requestName, request, error, error && error.stack);
+                throw error;
+              }"""
+          if source.count(old_request) != 1:
+              raise SystemExit(f"Expected one package request dispatch, found {source.count(old_request)}")
+          source = source.replace(old_request, new_request, 1)
+          path.write_text(source)
+          print("Added per-file data package diagnostics and direct prototype finish dispatch")
+          PY
+
       - name: Prepare browser smoke page
         run: |
           cat > wasm/smoke.html <<'HTML'
