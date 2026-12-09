@@ -1,0 +1,68 @@
+name: Prepare private Far Cry trial game assets
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/prepare-farcry-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: farcry-private-assets
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Download previously extracted private trial archive
+        uses: actions/download-artifact@v4
+        with:
+          name: farcry-trial-extraction-inspection
+          run-id: 48249295012
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: trial
+
+      - name: Inventory and package game data only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ROOT="trial/work/extracted"
+          test -d "$ROOT/FCData"
+          test -d "$ROOT/SP_Levels"
+          echo "=== Top-level files and directories ==="
+          find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%y %f %s bytes\n' | sort
+          echo "=== Main data sizes ==="
+          du -sh "$ROOT/FCData" "$ROOT/SP_Levels" "$ROOT/MP_Levels" 2>/dev/null || true
+          mkdir -p private-game-assets
+          cp -a "$ROOT/FCData" private-game-assets/
+          cp -a "$ROOT/SP_Levels" private-game-assets/
+          if [ -d "$ROOT/MP_Levels" ]; then cp -a "$ROOT/MP_Levels" private-game-assets/; fi
+          for item in "$ROOT"/*.cfg "$ROOT"/*.ini "$ROOT"/*.lua "$ROOT"/Scripts "$ROOT"/Shaders "$ROOT"/Languages; do
+            [ -e "$item" ] || continue
+            cp -a "$item" private-game-assets/
+          done
+          find private-game-assets -type f -printf '%s\t%p\n' | sort -nr > private-game-assets/inventory.tsv
+          echo "Selected files: $(find private-game-assets -type f | wc -l)"
+          echo "Selected size: $(du -sh private-game-assets | cut -f1)"
+          echo "Largest selected files:"
+          head -n 25 private-game-assets/inventory.tsv
+          test -s private-game-assets/FCData/Objects.pak
+          test -s private-game-assets/FCData/Textures.pak
+          test -s private-game-assets/SP_Levels/Fort/level.pak
+
+      - name: Upload private game assets temporarily
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-trial-game-assets-private
+          path: private-game-assets/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
