@@ -1090,26 +1090,22 @@ jobs:
               raise SystemExit("Expected the SDL_GL_MakeCurrent compatibility stub exactly once")
           source = source.replace(old, new, 1)
 
-          destroy_old = """var _emscripten_webgl_destroy_context = (contextHandle) => {
-              if (GL.currentContext == contextHandle) GL.currentContext = 0;
-              GL.deleteContext(contextHandle);
-            };"""
-          destroy_new = """var _emscripten_webgl_destroy_context = (contextHandle) => {
+          destroy_pattern = r"var _emscripten_webgl_destroy_context = \\(contextHandle\\) => \\{\\s*if \\(GL\\.currentContext == contextHandle\\) GL\\.currentContext = 0;\\s*GL\\.deleteContext\\(contextHandle\\);\\s*\\};"
+          destroy_replacement = """var _emscripten_webgl_destroy_context = (contextHandle) => {
               var context = GL.contexts && GL.contexts[contextHandle];
               console.warn("[webgl-bridge] keeping WebGL context alive", {
                 contextHandle: contextHandle, exists: !!context,
                 hasGLctx: !!(context && context.GLctx),
                 savedHandle: Module['__farcryGLContextHandle']
               });
-              // CryEngine 1 may destroy the same canvas context through both
-              // its renderer and legacy window teardown paths. Keep one canvas
-              // context alive for the lifetime of the browser page.
+              // Keep the single browser canvas context alive while CryEngine
+              // initializes its renderer and legacy window teardown paths.
               if (!context || !context.GLctx) return;
               if (GL.currentContext === context) GL.makeContextCurrent(contextHandle);
             };"""
-          if source.count(destroy_old) != 1:
-              raise SystemExit("Expected one Emscripten WebGL destroy implementation")
-          source = source.replace(destroy_old, destroy_new, 1)
+          source, destroy_count = re.subn(destroy_pattern, lambda _: destroy_replacement, source, count=1)
+          if destroy_count != 1:
+              raise SystemExit("Expected one Emscripten WebGL destroy implementation; found " + str(destroy_count))
 
           make_old = """var _emscripten_webgl_make_context_current = (contextHandle) => {
               var success = GL.makeContextCurrent(contextHandle);
