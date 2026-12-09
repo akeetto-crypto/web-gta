@@ -738,7 +738,7 @@ jobs:
 
           PY
 
-      - name: Guard CrySystem module factories
+      - name: Guard CrySystem module factories and add single-player WASM stubs
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -777,7 +777,10 @@ jobs:
           if source.count(old_network_call) != 1:
               raise SystemExit("Expected unchecked InitNetwork result was not found exactly once")
           source = source.replace(old_network_call, new_network_call, 1)
+          path.write_text(source)
 
+          path = Path("engine/SourceCode/CrySystem/SystemInit.cpp")
+          source = path.read_text()
           old_font = '''\tm_pICryFont = pfnCreateCryFontInstance(this);
           \tif(!pfnCreateCryFontInstance)'''
           new_font = '''\tm_pICryFont = pfnCreateCryFontInstance(this);
@@ -785,10 +788,67 @@ jobs:
           \tif(!m_pICryFont)'''
           if source.count(old_font) != 1:
               raise SystemExit("Expected incorrect CryFont result check was not found exactly once")
-          source = source.replace(old_font, new_font, 1)
+          path.write_text(source.replace(old_font, new_font, 1))
 
-          path.write_text(source)
-          print("Guarded Network factory/result and corrected CryFont interface null check")
+          path = Path("engine/SourceCode/CrySystem/System.cpp")
+          source = path.read_text()
+          old_game = '''\tm_pGame = pfCreateGameInstance();
+
+          \tm_pGame->Init(this, params.bDedicatedServer,m_bEditor,m_szGameMOD);'''
+          new_game = '''\tm_pGame = pfCreateGameInstance();
+          \tif (!m_pGame)
+          \t{
+          \t\tError("Error Creating Game Interface");
+          \t\treturn false;
+          \t}
+
+          \tm_pGame->Init(this, params.bDedicatedServer,m_bEditor,m_szGameMOD);'''
+          if source.count(old_game) != 1:
+              raise SystemExit("Expected unchecked game factory result was not found exactly once")
+          path.write_text(source.replace(old_game, new_game, 1))
+
+          stub = Path("engine/SourceCode/FARCRY/ASEQueryWasmStubs.cpp")
+          stub.write_text("""// Single-player WebAssembly build: ASE server reporting is intentionally disabled.
+          #include <emscripten/emscripten.h>
+
+          extern "C" {
+          #include "../CryNetwork/ASEQuerySDK.h"
+
+          EMSCRIPTEN_KEEPALIVE int ASEQuery_initialize(int hostport, int internet, char *address) {
+              (void)hostport; (void)internet; (void)address;
+              return 1;
+          }
+
+          EMSCRIPTEN_KEEPALIVE void ASEQuery_shutdown(void) {}
+
+          EMSCRIPTEN_KEEPALIVE int ASEQuery_check(void) {
+              return 1;
+          }
+
+          EMSCRIPTEN_KEEPALIVE void ASEQuery_status(const char *hostname, const char *gametype,
+              const char *mapname, const char *gamever, int password, int numplayers, int maxplayers) {
+              (void)hostname; (void)gametype; (void)mapname; (void)gamever;
+              (void)password; (void)numplayers; (void)maxplayers;
+          }
+
+          EMSCRIPTEN_KEEPALIVE void ASEQuery_addrule(const char *key, const char *value) {
+              (void)key; (void)value;
+          }
+
+          EMSCRIPTEN_KEEPALIVE void ASEQuery_addplayer(const char *name, const char *team,
+              const char *skin, const char *score, const char *ping, const char *time) {
+              (void)name; (void)team; (void)skin; (void)score; (void)ping; (void)time;
+          }
+          }
+          """)
+
+          cmake = Path("engine/SourceCode/FARCRY/CMakeLists.txt")
+          cmake_source = cmake.read_text()
+          if "ASEQueryWasmStubs.cpp" not in cmake_source:
+              cmake_source += "\nif (EMSCRIPTEN)\n    target_sources(${PROJECT_NAME} PRIVATE ASEQueryWasmStubs.cpp)\nendif()\n"
+              cmake.write_text(cmake_source)
+
+          print("Guarded CrySystem factories and added no-op ASE callbacks for the single-player WASM target")
           PY
 
       - name: Preflight legacy C++ and smart-pointer checks
@@ -867,6 +927,130 @@ jobs:
         run: |
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
+
+      - name: Audit WebAssembly side-module imports and exports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          out = Path("engine/bin/wasm32-Release")
+          main = out / "FarCry.wasm"
+          modules = sorted(out.glob("*.so"))
+          if not main.exists() or not modules:
+              raise SystemExit("Main WASM or side modules are missing")
+
+          def read_uleb(data, offset):
+              value = 0
+              shift = 0
+              while True:
+                  byte = data[offset]
+                  offset += 1
+                  value |= (byte & 0x7f) << shift
+                  if byte < 0x80:
+                      return value, offset
+                  shift += 7
+
+          def read_name(data, offset):
+              size, offset = read_uleb(data, offset)
+              return data[offset:offset + size].decode("utf-8", "replace"), offset + size
+
+          def parse_module(path):
+              data = path.read_bytes()
+              if data[:8] != b"\\x00asm\\x01\\x00\\x00\\x00":
+                  raise SystemExit(f"Not a WebAssembly module: {path.name}")
+              imports = []
+              exports = set()
+              offset = 8
+              while offset < len(data):
+                  section_id = data[offset]
+                  offset += 1
+                  section_size, offset = read_uleb(data, offset)
+                  section = data[offset:offset + section_size]
+                  offset += section_size
+                  if section_id == 2:
+                      pos = 0
+                      count, pos = read_uleb(section, pos)
+                      for _ in range(count):
+                          module_name, pos = read_name(section, pos)
+                          field_name, pos = read_name(section, pos)
+                          kind = section[pos]
+                          pos += 1
+                          if kind == 0:
+                              _, pos = read_uleb(section, pos)
+                          elif kind == 1:
+                              pos += 1
+                              flags, pos = read_uleb(section, pos)
+                              _, pos = read_uleb(section, pos)
+                              if flags & 1:
+                                  _, pos = read_uleb(section, pos)
+                          elif kind == 2:
+                              flags, pos = read_uleb(section, pos)
+                              _, pos = read_uleb(section, pos)
+                              if flags & 1:
+                                  _, pos = read_uleb(section, pos)
+                          elif kind == 3:
+                              pos += 2
+                          elif kind == 4:
+                              _, pos = read_uleb(section, pos)
+                              _, pos = read_uleb(section, pos)
+                          else:
+                              raise SystemExit(f"Unknown import kind {kind} in {path.name}")
+                          imports.append((module_name, field_name))
+                  elif section_id == 7:
+                      pos = 0
+                      count, pos = read_uleb(section, pos)
+                      for _ in range(count):
+                          field_name, pos = read_name(section, pos)
+                          pos += 1
+                          _, pos = read_uleb(section, pos)
+                          exports.add(field_name)
+              return imports, exports
+
+          _, main_exports = parse_module(main)
+          required_stubs = {
+              "ASEQuery_initialize", "ASEQuery_shutdown", "ASEQuery_check",
+              "ASEQuery_status", "ASEQuery_addrule", "ASEQuery_addplayer"
+          }
+          missing_stubs = sorted(required_stubs - main_exports)
+          if missing_stubs:
+              raise SystemExit("Main module does not export ASE compatibility stubs: " + ", ".join(missing_stubs))
+
+          expected_factories = {
+              "libCrySystem.so": "CreateSystemInterface",
+              "libCryScriptSystem.so": "CreateScriptSystem",
+              "libCryNetwork.so": "CreateNetwork",
+              "libCryPhysics.so": "CreatePhysicalWorld",
+              "libCryMovie.so": "CreateMovieSystem",
+              "libCryFont.so": "CreateCryFontInterface",
+              "libCryAnimation.so": "CreateCharManager",
+              "libCry3DEngine.so": "CreateCry3DEngine",
+              "libCryInput.so": "CreateInput",
+              "libCryGame.so": "CreateGameInstance",
+              "libCryAISystem.so": "CreateAISystem"
+          }
+          by_name = {path.name: path for path in modules}
+          for library, symbol in expected_factories.items():
+              if library not in by_name:
+                  raise SystemExit(f"Missing side module: {library}")
+              _, exports = parse_module(by_name[library])
+              if symbol not in exports:
+                  raise SystemExit(f"{library} does not export {symbol}")
+
+          special_imports = {
+              "memory", "__indirect_function_table", "__memory_base",
+              "__table_base", "__stack_pointer"
+          }
+          unresolved = []
+          for library in modules:
+              imports, _ = parse_module(library)
+              for module_name, symbol in imports:
+                  if module_name == "env" and symbol not in main_exports and symbol not in special_imports:
+                      unresolved.append(f"{library.name}: {symbol}")
+          if unresolved:
+              raise SystemExit("Unresolved side-module imports:\\n" + "\\n".join(unresolved))
+
+          print(f"Verified {len(modules)} side modules, {len(expected_factories)} factory exports, and all main-module imports")
+          PY
 
       - name: Instrument Emscripten dynamic loader diagnostics
         run: |
