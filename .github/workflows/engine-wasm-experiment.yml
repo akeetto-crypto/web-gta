@@ -1070,18 +1070,16 @@ jobs:
               """var _glFinish = () => {
             if (!GLctx) {
               var current = Module['ctx'];
-              var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
-              console.error("[webgl-bridge] glFinish missing context", {
-                moduleContext: !!current, moduleContextKeys: current ? Object.keys(current) : [],
-                canvas: !!(current && current.canvas),
-                canvasContextObject: !!(current && current.canvas && current.canvas.GLctxObject),
-                handle: handle, currentContext: GL.currentContext,
-                contextHandles: Object.keys(GL.contexts || {}), glctx: !!GLctx
+              var handle = Module['__farcryGLContextHandle'] ||
+                (current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle) ||
+                (GL.currentContext && GL.currentContext.handle);
+              console.error("[webgl-bridge] glFinish restoring context", {
+                moduleContext: !!current,
+                savedHandle: Module['__farcryGLContextHandle'],
+                currentHandle: GL.currentContext && GL.currentContext.handle,
+                contextHandles: Object.keys(GL.contexts || {})
               });
-              if (handle) GL.makeContextCurrent(handle);
-              if (!GLctx && GL.currentContext && GL.currentContext.GLctx) {
-                GL.makeContextCurrent(GL.currentContext.handle);
-              }
+              if (handle && GL.contexts && GL.contexts[handle]) GL.makeContextCurrent(handle);
             }
             if (!GLctx) throw new Error("CryEngine called glFinish without an active WebGL context");
             return GLctx.finish();
@@ -1391,9 +1389,10 @@ jobs:
                         majorVersion: 2, depth: true, stencil: true, alpha: false, antialias: false
                       });
                       if (!gl) throw new Error("Could not create the initial WebGL2 context");
+                      const contextHandle = Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject && Module.ctx.canvas.GLctxObject.handle;
+                      Module.__farcryGLContextHandle = contextHandle;
                       console.log("[engine] initial WebGL2 context created", gl.getParameter(gl.RENDERER), {
-                        moduleContext: !!Module.ctx,
-                        contextHandle: Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject && Module.ctx.canvas.GLctxObject.handle,
+                        moduleContext: !!Module.ctx, contextHandle,
                         contextObjectAttached: !!(Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject)
                       });
                     } catch (error) {
