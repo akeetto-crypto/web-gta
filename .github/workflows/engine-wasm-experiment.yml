@@ -1042,7 +1042,7 @@ jobs:
               handle: handle, currentHandle: GL.currentContext && GL.currentContext.handle,
               glctx: !!GLctx, ok: ok
             });
-            return ok ? 0 : -1;
+            return ok ? 1 : 0;
           };"""
           if source.count("var _glFinish = () => GLctx.finish();") != 1:
               raise SystemExit("Expected one generated _glFinish implementation")
