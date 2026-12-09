@@ -1090,7 +1090,7 @@ jobs:
               raise SystemExit("Expected the SDL_GL_MakeCurrent compatibility stub exactly once")
           source = source.replace(old, new, 1)
 
-          destroy_pattern = r"var _emscripten_webgl_destroy_context = \\(contextHandle\\) => \\{\\s*if \\(GL\\.currentContext == contextHandle\\) GL\\.currentContext = 0;\\s*GL\\.deleteContext\\(contextHandle\\);\\s*\\};"
+          destroy_pattern = r"var _emscripten_webgl_destroy_context = \(contextHandle\) => \{\s*if \(GL\.currentContext == contextHandle\) GL\.currentContext = 0;\s*GL\.deleteContext\(contextHandle\);\s*\};"
           destroy_replacement = """var _emscripten_webgl_destroy_context = (contextHandle) => {
               var context = GL.contexts && GL.contexts[contextHandle];
               console.warn("[webgl-bridge] keeping WebGL context alive", {
