@@ -256,7 +256,7 @@ jobs:
           # Explicitly request an ES 3.0 context (WebGL2) instead of SDL defaults.
           glsystem = Path("engine/SourceCode/RenderDll/XRenderOGL/GLSystem.cpp")
           text = glsystem.read_text()
-          old_profile = "#ifdef __ANDROID__\\n  // 1. Try Desktop OpenGL 2.1 Compatibility (supported by Mesa Zink)"
+          old_profile = "#ifdef __ANDROID__\n  // 1. Try Desktop OpenGL 2.1 Compatibility (supported by Mesa Zink)"
           new_profile = """#if defined(__EMSCRIPTEN__)
             // Browser builds use WebGL2 through SDL's GLES 3.0 profile.
             SDL_GL_ResetAttributes();
@@ -285,7 +285,7 @@ jobs:
           if text.count(old_profile) != 1:
               raise SystemExit("Expected Android SDL GL context fallback block was not found exactly once")
           text = text.replace(old_profile, new_profile, 1)
-          old_finish = "  if (cryglFinish)\\n    glFinish();"
+          old_finish = "  if (cryglFinish)\n    glFinish();"
           new_finish = """  // A failed SDL context creation leaves the renderer without a current GL context.
             // Do not call into WebGL during teardown in that case.
             if (cryglFinish && m_CurrContext && m_RContexts.Num() && m_RContexts[0] && m_RContexts[0]->m_Context)
