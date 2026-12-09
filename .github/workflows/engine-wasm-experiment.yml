@@ -1045,7 +1045,7 @@ jobs:
             return ok ? 1 : 0;
           };"""
           import re
-          glut_pattern = r"var _glutDestroyWindow = \\(name\\) => \\{\\s*delete Module\\['ctx'\\];\\s*return 1;\\s*\\};"
+          glut_pattern = r"var _glutDestroyWindow = \(name\) => \{\s*delete Module\['ctx'\];\s*return 1;\s*\};"
           glut_replacement = """var _glutDestroyWindow = (name) => {
               // Keep the browser's single canvas context alive across legacy GLUT teardown.
               if (GL.currentContext && GL.currentContext.GLctx) {
