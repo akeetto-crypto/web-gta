@@ -1044,6 +1044,26 @@ jobs:
             });
             return ok ? 1 : 0;
           };"""
+          old_glut_destroy = """var _glutDestroyWindow = (name) => {
+              delete Module['ctx'];
+              return 1;
+            };"""
+          new_glut_destroy = """var _glutDestroyWindow = (name) => {
+              // Preserve the single browser canvas context across legacy GLUT teardown.
+              if (GL.currentContext && GL.currentContext.GLctx) {
+                GL.makeContextCurrent(GL.currentContext.handle);
+              }
+              console.error("[webgl-bridge] ignored GLUT context teardown", {
+                name: name,
+                currentHandle: GL.currentContext && GL.currentContext.handle,
+                glctx: !!GLctx
+              });
+              return 1;
+            };"""
+          if source.count(old_glut_destroy) != 1:
+              raise SystemExit("Expected one generated _glutDestroyWindow implementation")
+          source = source.replace(old_glut_destroy, new_glut_destroy, 1)
+
           if source.count("var _glFinish = () => GLctx.finish();") != 1:
               raise SystemExit("Expected one generated _glFinish implementation")
           source = source.replace(
@@ -1060,6 +1080,9 @@ jobs:
                 contextHandles: Object.keys(GL.contexts || {}), glctx: !!GLctx
               });
               if (handle) GL.makeContextCurrent(handle);
+              if (!GLctx && GL.currentContext && GL.currentContext.GLctx) {
+                GL.makeContextCurrent(GL.currentContext.handle);
+              }
             }
             if (!GLctx) throw new Error("CryEngine called glFinish without an active WebGL context");
             return GLctx.finish();
