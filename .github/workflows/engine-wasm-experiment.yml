@@ -906,20 +906,30 @@ jobs:
               raise SystemExit("Could not isolate CSystem::InitScriptSystem")
           body = source[start:end]
           replacements = [
+              ('bool CSystem::InitScriptSystem()\n{\n',
+               'bool CSystem::InitScriptSystem()\n{\n#if defined(_XBOX)\n\tfprintf(stderr, "[script-init] branch=xbox\\n"); fflush(stderr);\n#elif defined(LINUX)\n\tfprintf(stderr, "[script-init] branch=linux-so\\n"); fflush(stderr);\n#else\n\tfprintf(stderr, "[script-init] branch=win-dll\\n"); fflush(stderr);\n#endif\n'),
               ('m_dll.hScript = LoadDLL("libCryScriptSystem.so");',
                'fprintf(stderr, "[script-init] before LoadDLL libCryScriptSystem.so\\n"); fflush(stderr);\n\tm_dll.hScript = LoadDLL("libCryScriptSystem.so");\n\tfprintf(stderr, "[script-init] after LoadDLL handle=%p\\n", (void*)m_dll.hScript); fflush(stderr);'),
+              ('m_dll.hScript = LoadDLL("CryScriptSystem.dll");',
+               'fprintf(stderr, "[script-init] before LoadDLL CryScriptSystem.dll\\n"); fflush(stderr);\n\tm_dll.hScript = LoadDLL("CryScriptSystem.dll");\n\tfprintf(stderr, "[script-init] after LoadDLL handle=%p\\n", (void*)m_dll.hScript); fflush(stderr);'),
               ('if(m_dll.hScript==NULL)\n\t\treturn (false);',
-               'if(m_dll.hScript==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] LoadDLL returned NULL\\n"); fflush(stderr);\n\t\treturn (false);\n\t}'),
+               'if(m_dll.hScript==NULL)\n\t{\n#if defined(LINUX)\n\t\tfprintf(stderr, "[script-init] LoadDLL returned NULL detail=%s\\n", CryGetLastErrorString()); fflush(stderr);\n#else\n\t\tfprintf(stderr, "[script-init] LoadDLL returned NULL\\n"); fflush(stderr);\n#endif\n\t\treturn (false);\n\t}'),
               ('fncCreateScriptSystem = (CREATESCRIPTSYSTEM_FNCPTR) CryGetProcAddress(m_dll.hScript,"CreateScriptSystem");',
                'fprintf(stderr, "[script-init] before GetProcAddress CreateScriptSystem\\n"); fflush(stderr);\n\tfncCreateScriptSystem = (CREATESCRIPTSYSTEM_FNCPTR) CryGetProcAddress(m_dll.hScript,"CreateScriptSystem");\n\tfprintf(stderr, "[script-init] after GetProcAddress CreateScriptSystem=%p\\n", (void*)fncCreateScriptSystem); fflush(stderr);'),
               ('if(fncCreateScriptSystem==NULL)\n\t{\n\t\tError( "Error initializeing ScriptSystem" );',
-               'if(fncCreateScriptSystem==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] CreateScriptSystem symbol is NULL\\n"); fflush(stderr);\n\t\tError( "Error initializeing ScriptSystem" );'),
+               'if(fncCreateScriptSystem==NULL)\n\t{\n#if defined(LINUX)\n\t\t{ const char* scriptDlerror = dlerror(); fprintf(stderr, "[script-init] CreateScriptSystem symbol is NULL dlerror=%s\\n", scriptDlerror ? scriptDlerror : "(null)"); fflush(stderr); }\n#else\n\t\tfprintf(stderr, "[script-init] CreateScriptSystem symbol is NULL\\n"); fflush(stderr);\n#endif\n\t\tError( "Error initializeing ScriptSystem" );'),
               ('m_pScriptSystem=fncCreateScriptSystem(this,m_pScriptSink,NULL,true);',
                'fprintf(stderr, "[script-init] before CreateScriptSystem factory\\n"); fflush(stderr);\n\tm_pScriptSystem=fncCreateScriptSystem(this,m_pScriptSink,NULL,true);\n\tfprintf(stderr, "[script-init] after CreateScriptSystem interface=%p\\n", (void*)m_pScriptSystem); fflush(stderr);'),
               ('if(m_pScriptSystem==NULL)\n\t{\n\t\tError( "Error initializeing ScriptSystem" );',
                'if(m_pScriptSystem==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] factory returned NULL\\n"); fflush(stderr);\n\t\tError( "Error initializeing ScriptSystem" );'),
-              ('\treturn (true);\n}\n\n/////////////////////////////////////////////////////////////////////////////////\nbool CSystem::InitFileSystem()',
-               '\tfprintf(stderr, "[script-init] COMPLETE\\n"); fflush(stderr);\n\treturn (true);\n}\n\n/////////////////////////////////////////////////////////////////////////////////\nbool CSystem::InitFileSystem()')
+              ('\tif (m_pScriptSink)\n\t\tm_pScriptSink->Init();',
+               '\tfprintf(stderr, "[script-init] before ScriptSink::Init\\n"); fflush(stderr);\n\tif (m_pScriptSink)\n\t\tm_pScriptSink->Init();\n\tfprintf(stderr, "[script-init] after ScriptSink::Init\\n"); fflush(stderr);'),
+              ('\t((CXConsole*)m_pConsole)->SetScriptSystem(m_pScriptSystem);',
+               '\tfprintf(stderr, "[script-init] before SetScriptSystem\\n"); fflush(stderr);\n\t((CXConsole*)m_pConsole)->SetScriptSystem(m_pScriptSystem);\n\tfprintf(stderr, "[script-init] after SetScriptSystem\\n"); fflush(stderr);'),
+              ('\tm_pScriptSystem->PostInit();',
+               '\tfprintf(stderr, "[script-init] before PostInit\\n"); fflush(stderr);\n\tm_pScriptSystem->PostInit();\n\tfprintf(stderr, "[script-init] after PostInit\\n"); fflush(stderr);'),
+              ('\treturn (true);\n',
+               '\tfprintf(stderr, "[script-init] COMPLETE\\n"); fflush(stderr);\n\treturn (true);\n')
           ]
           for before, after in replacements:
               if body.count(before) != 1:
@@ -927,7 +937,8 @@ jobs:
               body = body.replace(before, after, 1)
           source = source[:start] + body + source[end:]
           path.write_text(source)
-          print("Instrumented InitScriptSystem LoadDLL, symbol lookup, factory, and completion")
+          print("Instrumented InitScriptSystem boundaries without changing return paths")
+
 
           stub = Path("engine/SourceCode/FARCRY/ASEQueryWasmStubs.cpp")
           stub.write_text("""// Single-player WebAssembly build: ASE server reporting is intentionally disabled.
@@ -1393,11 +1404,15 @@ jobs:
               parsed_modules[library.name] = (imports, exports)
               all_exports.update(exports)
               if library.name == "libCryScriptSystem.so":
-                  print("SCRIPT_SYSTEM_IMPORTS_BEGIN")
-                  for module_name, symbol in imports:
-                      print(f"  {module_name}.{symbol}")
-                  print("SCRIPT_SYSTEM_IMPORTS_END")
-                  print("SCRIPT_SYSTEM_EXPORTS=" + ", ".join(sorted(exports)))
+                  script_system_audit = ["SCRIPT_SYSTEM_IMPORTS_BEGIN"]
+                  script_system_audit.extend(f"  {module_name}.{symbol}" for module_name, symbol in imports)
+                  script_system_audit.append("SCRIPT_SYSTEM_IMPORTS_END")
+                  script_system_audit.append("SCRIPT_SYSTEM_EXPORTS=" + ", ".join(sorted(exports)))
+                  for audit_line in script_system_audit:
+                      print(audit_line)
+                  audit_path = out / "libCryScriptSystem.audit.txt"
+                  audit_path.write_text("\n".join(script_system_audit) + "\n")
+                  print("Saved ScriptSystem import/export audit to " + str(audit_path))
 
           required_stubs = {
               "ASEQuery_initialize", "ASEQuery_shutdown", "ASEQuery_check",
@@ -1529,6 +1544,7 @@ jobs:
             engine/bin/**/*.wasm
             engine/bin/**/*.js
             engine/bin/**/*.data
+            engine/bin/wasm32-Release/libCryScriptSystem.audit.txt
           if-no-files-found: warn
           retention-days: 7
 
@@ -1636,31 +1652,80 @@ jobs:
           HTML
           cat > wasm/browser-smoke.cjs <<'JS'
           const { chromium } = require("playwright");
-          (async () => {
-            const browser = await chromium.launch({
-              headless: true,
-              args: [
-                "--enable-webgl",
-                "--ignore-gpu-blocklist",
-                "--use-gl=angle",
-                "--use-angle=swiftshader",
-                "--enable-unsafe-swiftshader"
-              ]
-            });
+          const fs = require("node:fs");
+          const path = require("node:path");
+
+          let browser = null;
+          let page = null;
+          const messages = [];
+          const pageErrors = [];
+          let state = { phase: "before-launch" };
+          let runError = null;
+          let logReason = "not-finished";
+
+          function writeSmokeLog(reason) {
+            logReason = reason;
             try {
-              const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-              const messages = [];
-              const pageErrors = [];
+              fs.mkdirSync(path.dirname("wasm/browser-smoke.log"), { recursive: true });
+              const lines = [
+                "REASON=" + logReason,
+                "STATE=" + JSON.stringify(state),
+                "MESSAGES:",
+                ...messages,
+                "PAGE_ERRORS:",
+                ...pageErrors
+              ];
+              if (runError) lines.push("NODE_ERROR:", runError);
+              fs.writeFileSync("wasm/browser-smoke.log", lines.join("\n") + "\n");
+            } catch (error) {
+              console.error("Could not persist browser smoke diagnostics:", error);
+              process.exitCode = 1;
+            }
+          }
+
+          process.on("SIGTERM", () => {
+            state = { ...state, interrupted: "SIGTERM" };
+            writeSmokeLog("SIGTERM");
+            process.exit(143);
+          });
+          process.on("SIGINT", () => {
+            state = { ...state, interrupted: "SIGINT" };
+            writeSmokeLog("SIGINT");
+            process.exit(130);
+          });
+
+          (async () => {
+            try {
+              state = { phase: "launching-browser" };
+              browser = await chromium.launch({
+                headless: true,
+                args: [
+                  "--enable-webgl",
+                  "--ignore-gpu-blocklist",
+                  "--use-gl=angle",
+                  "--use-angle=swiftshader",
+                  "--enable-unsafe-swiftshader"
+                ]
+              });
+
+              state = { phase: "creating-page" };
+              page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
               page.on("console", msg => messages.push("console." + msg.type() + ": " + msg.text()));
               page.on("pageerror", error => pageErrors.push(error.stack || String(error)));
               page.on("requestfailed", request => messages.push("requestfailed: " + request.url() + " " + request.failure()?.errorText));
               page.setDefaultTimeout(30000);
+
+              state = { phase: "navigating" };
               await page.goto("http://127.0.0.1:4173/smoke.html", { waitUntil: "domcontentloaded", timeout: 30000 });
+              state = { phase: "waiting-for-engine" };
               await page.waitForTimeout(20000);
-              const state = await page.evaluate(() => {
+
+              state = { phase: "reading-browser-state" };
+              state = await page.evaluate(() => {
                 const canvas = document.getElementById("canvas");
                 const gl = canvas.getContext("webgl2");
                 return {
+                  phase: "evaluated",
                   runtimeReady: window.__engineRuntimeReady,
                   calledRun: !!window.Module?.calledRun,
                   aborted: window.__engineAbort,
@@ -1673,14 +1738,7 @@ jobs:
               console.log("BROWSER_SMOKE_MESSAGES_BEGIN");
               console.log(messages.join("\n"));
               console.log("BROWSER_SMOKE_MESSAGES_END");
-              const fs = require("node:fs");
-              fs.writeFileSync("wasm/browser-smoke.log", [
-                "STATE=" + JSON.stringify(state),
-                "MESSAGES:",
-                ...messages,
-                "PAGE_ERRORS:",
-                ...pageErrors
-              ].join("\n"));
+
               if (pageErrors.length) {
                 console.error("BROWSER_SMOKE_PAGE_ERRORS=" + JSON.stringify(pageErrors));
               }
@@ -1688,6 +1746,7 @@ jobs:
               if (!state.runtimeReady || !state.calledRun) throw new Error("CryEngine did not reach Emscripten runtime/main startup");
               if (state.aborted) throw new Error("CryEngine aborted: " + state.aborted);
               if (pageErrors.length) throw new Error("Browser page exceptions occurred");
+
               const loaderFailures = messages.filter(message =>
                 /dynamic linking not enabled|CrySystem\.dll Loading Failed|Failed loading \/\/libCrySystem/i.test(message)
               );
@@ -1707,12 +1766,25 @@ jobs:
                 const lastInitStage = messages.filter(message => /\[system-init\]/.test(message)).slice(-8);
                 throw new Error("CSystem::Init did not complete. Last diagnostics: " + lastInitStage.join(" | "));
               }
+            } catch (error) {
+              runError = error && error.stack ? error.stack : String(error);
+              messages.push("node-error: " + runError);
+              throw error;
             } finally {
-              await browser.close();
+              writeSmokeLog("finally");
+              if (browser) {
+                try {
+                  await browser.close();
+                } catch (closeError) {
+                  messages.push("browser-close-error: " + String(closeError));
+                  writeSmokeLog("finally-after-browser-close-error");
+                  throw closeError;
+                }
+              }
             }
           })().catch(error => {
             console.error(error);
-            process.exit(1);
+            process.exitCode = 1;
           });
           JS
 
@@ -1734,7 +1806,7 @@ jobs:
             wasm/smoke.html
             wasm/browser-smoke.cjs
             wasm/browser-smoke.log
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
   publish-preview-engine:
