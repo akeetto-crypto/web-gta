@@ -1372,7 +1372,7 @@ jobs:
                       console.log("[engine] initial WebGL2 context created", gl.getParameter(gl.RENDERER), {
                         moduleContext: !!Module.ctx,
                         contextHandle: Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject && Module.ctx.canvas.GLctxObject.handle,
-                        currentContext: Module.GL && Module.GL.currentContext
+                        contextObjectAttached: !!(Module.ctx && Module.ctx.canvas && Module.ctx.canvas.GLctxObject)
                       });
                     } catch (error) {
                       window.__engineAbort = "WebGL2 initialization failed: " + error;
