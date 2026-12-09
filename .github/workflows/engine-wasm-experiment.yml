@@ -1088,8 +1088,52 @@ jobs:
           )
           if source.count(old) != 1:
               raise SystemExit("Expected the SDL_GL_MakeCurrent compatibility stub exactly once")
-          path.write_text(source.replace(old, new, 1))
-          print("SDL_GL_MakeCurrent now activates the existing browser WebGL context")
+          source = source.replace(old, new, 1)
+
+          destroy_old = """var _emscripten_webgl_destroy_context = (contextHandle) => {
+              if (GL.currentContext == contextHandle) GL.currentContext = 0;
+              GL.deleteContext(contextHandle);
+            };"""
+          destroy_new = """var _emscripten_webgl_destroy_context = (contextHandle) => {
+              var context = GL.contexts && GL.contexts[contextHandle];
+              console.warn("[webgl-bridge] keeping WebGL context alive", {
+                contextHandle: contextHandle, exists: !!context,
+                hasGLctx: !!(context && context.GLctx),
+                savedHandle: Module['__farcryGLContextHandle']
+              });
+              // CryEngine 1 may destroy the same canvas context through both
+              // its renderer and legacy window teardown paths. Keep one canvas
+              // context alive for the lifetime of the browser page.
+              if (!context || !context.GLctx) return;
+              if (GL.currentContext === context) GL.makeContextCurrent(contextHandle);
+            };"""
+          if source.count(destroy_old) != 1:
+              raise SystemExit("Expected one Emscripten WebGL destroy implementation")
+          source = source.replace(destroy_old, destroy_new, 1)
+
+          make_old = """var _emscripten_webgl_make_context_current = (contextHandle) => {
+              var success = GL.makeContextCurrent(contextHandle);
+              return success ? 0 : -5;
+            };"""
+          make_new = """var _emscripten_webgl_make_context_current = (contextHandle) => {
+              var requested = contextHandle;
+              var fallback = Module['__farcryGLContextHandle'];
+              if (!contextHandle && fallback && GL.contexts && GL.contexts[fallback] && GL.contexts[fallback].GLctx) {
+                contextHandle = fallback;
+              }
+              var success = !!(contextHandle && GL.contexts && GL.contexts[contextHandle] && GL.contexts[contextHandle].GLctx);
+              if (success) GL.makeContextCurrent(contextHandle);
+              console.warn("[webgl-bridge] make context current", {
+                requested: requested, selected: contextHandle,
+                success: success, current: GL.currentContext && GL.currentContext.handle
+              });
+              return success ? 0 : -5;
+            };"""
+          if source.count(make_old) != 1:
+              raise SystemExit("Expected one Emscripten WebGL make-current implementation")
+          source = source.replace(make_old, make_new, 1)
+          path.write_text(source)
+          print("Preserved the browser WebGL context across legacy destroy and make-current calls")
           PY
 
       - name: Audit WebAssembly side-module imports and exports
