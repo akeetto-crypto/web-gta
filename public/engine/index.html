@@ -26,7 +26,7 @@
       locateFile:path=>"./wasm32-Release/"+path,
       print:(...args)=>log(...args),
       printErr:(...args)=>{log("ERROR:",...args);statusNode.textContent="Движок сообщил об ошибке — подробности ниже";},
-      onRuntimeInitialized:()=>{statusNode.textContent="Среда Emscripten запущена. Инициализация CryEngine…";log("Runtime initialized");},
+      onRuntimeInitialized:()=>{try{const gl=Module.createContext(Module.canvas,true,true,{majorVersion:2,depth:true,stencil:true,alpha:false,antialias:false});if(!gl)throw new Error("Could not create initial WebGL2 context");log("WebGL2 context created",gl.getParameter(gl.RENDERER));}catch(e){window.__engineAbort="WebGL2 initialization failed: "+e;throw e;}statusNode.textContent="Среда Emscripten и WebGL2 запущены. Инициализация CryEngine…";log("Runtime initialized");},
       onAbort:reason=>{statusNode.textContent="CryEngine остановился: "+reason;log("ABORT:",reason);}
     };
   </script>
