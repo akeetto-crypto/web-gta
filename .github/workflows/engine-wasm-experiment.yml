@@ -804,9 +804,9 @@ jobs:
             -DDISABLE_CG=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_FLAGS="-O2 -std=gnu++14 -fexceptions -fPIC -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
-            -DCMAKE_C_FLAGS="-O2 -fPIC -DLINUX32 -D_CPU_ARM -D__linux" \
-            -DCMAKE_EXE_LINKER_FLAGS="-sUSE_WEBGL2=1 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
+            -DCMAKE_CXX_FLAGS="-O2 -g2 -std=gnu++14 -fexceptions -fPIC -DLINUX32 -D_CPU_ARM -D__linux -UDO_ASM" \
+            -DCMAKE_C_FLAGS="-O2 -g2 -fPIC -DLINUX32 -D_CPU_ARM -D__linux" \
+            -DCMAKE_EXE_LINKER_FLAGS="-g2 -sASSERTIONS=2 -sUSE_WEBGL2=1 -sINITIAL_MEMORY=67108864 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -sMAIN_MODULE=1 -sINCLUDE_FULL_LIBRARY=1 -sALLOW_TABLE_GROWTH=1 -sFORCE_FILESYSTEM=1 -L$PWD/engine/wasm-deps/lib" \
             -DCMAKE_SHARED_LINKER_FLAGS="-sSIDE_MODULE=1 -sUSE_WEBGL2=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=16777216 -L$PWD/engine/wasm-deps/lib"
 
       - name: Build CryEngine
@@ -833,7 +833,7 @@ jobs:
           source = source.replace(old_load, new_load, 1)
 
           old_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{return getWasmTableEntry(index)(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
-          new_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{var entry=getWasmTableEntry(index);if(typeof entry!=="function"){console.error("[indirect-call] invalid invoke_ii",{index,tableLength:wasmTable.length,entry,mirrorLength:wasmTableMirror.length,stack:(new Error()).stack});throw new Error("Invalid WebAssembly function table entry: "+index)}return entry(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
+          new_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{var entry=getWasmTableEntry(index);if(typeof entry!=="function"){console.error("[indirect-call] invalid invoke_ii",{index,a1,tableLength:wasmTable.length,entry,mirrorLength:wasmTableMirror.length,stack:(new Error()).stack});throw new Error("Invalid WebAssembly function table entry: "+index)}return entry(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
           if source.count(old_invoke) != 1:
               raise SystemExit("Expected Emscripten invoke_ii wrapper was not found exactly once")
           source = source.replace(old_invoke, new_invoke, 1)
