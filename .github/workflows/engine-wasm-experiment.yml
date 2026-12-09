@@ -1025,6 +1025,26 @@ jobs:
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
 
+      - name: Bridge SDL GL current-context calls to the browser WebGL context
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("engine/bin/wasm32-Release/FarCry.js")
+          source = path.read_text()
+          old = "var _SDL_GL_MakeCurrent = (window, context) => {};"
+          new = """var _SDL_GL_MakeCurrent = (window, context) => {
+            var current = Module['ctx'];
+            var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
+            if (handle && GL.makeContextCurrent(handle)) return 0;
+            return -1;
+          };"""
+          if source.count(old) != 1:
+              raise SystemExit("Expected the SDL_GL_MakeCurrent compatibility stub exactly once")
+          path.write_text(source.replace(old, new, 1))
+          print("SDL_GL_MakeCurrent now activates the existing browser WebGL context")
+          PY
+
       - name: Audit WebAssembly side-module imports and exports
         run: |
           python3 - <<'PY'
