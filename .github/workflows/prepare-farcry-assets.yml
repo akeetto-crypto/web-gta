@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          ROOT="trial/work/extracted"
+          ROOT="trial/extracted"
           test -d "$ROOT/FCData"
           test -d "$ROOT/SP_Levels"
           {
