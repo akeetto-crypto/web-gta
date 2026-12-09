@@ -1098,10 +1098,53 @@ jobs:
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
         run: |
+          # CMake's cached toolchain path points into setup-emsdk's temporary directory.
+          # Rewrite only cached build metadata to the stable workspace symlink before reconfigure.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          build = Path("engine/build-wasm")
+          stable = os.environ["EMSDK"]
+          roots = set()
+          for path in build.rglob("*"):
+              if not path.is_file():
+                  continue
+              try:
+                  data = path.read_bytes()
+                  if b"\\0" in data:
+                      continue
+                  text = data.decode("utf-8")
+              except (OSError, UnicodeDecodeError):
+                  continue
+              roots.update(re.findall(r"/home/runner/work/_temp/[^/\\s;]+/emsdk-main", text))
+          if roots:
+              changed = 0
+              for path in build.rglob("*"):
+                  if not path.is_file():
+                      continue
+                  try:
+                      data = path.read_bytes()
+                      if b"\\0" in data:
+                          continue
+                      text = data.decode("utf-8")
+                  except (OSError, UnicodeDecodeError):
+                      continue
+                  updated = text
+                  for root in roots:
+                      updated = updated.replace(root, stable)
+                  if updated != text:
+                      path.write_text(updated)
+                      changed += 1
+              print(f"Normalized {len(roots)} stale Emscripten SDK roots in {changed} cached build files")
+          else:
+              print("No stale temporary Emscripten SDK paths found in the restored build tree")
+
           # Keep the restored Ninja/CMake tree; CMake and Ninja rebuild stale targets only.
           mkdir -p engine/build-wasm engine/bin/wasm32-Release
           rm -f engine/bin/wasm32-Release/FarCry.js engine/bin/wasm32-Release/FarCry.wasm engine/bin/wasm32-Release/FarCry.data
-          emcmake cmake -S engine -B engine/build-wasm -G Ninja \
+          cmake -S engine -B engine/build-wasm -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
+            -DCMAKE_CROSSCOMPILING_EMULATOR="$EMSDK_NODE" \
             -DCMAKE_BUILD_TYPE=Release \
             -DDISABLE_CG=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
