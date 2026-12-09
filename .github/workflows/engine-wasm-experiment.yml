@@ -870,29 +870,29 @@ jobs:
           source = path.read_text()
           signature = "bool CSystem::Init( const SSystemInitParams &params )"
           start = source.find(signature)
-          end_marker = "\\n//////////////////////////////////////////////////////////////////////////\\nvoid CSystem::CreateSystemVars()"
+          end_marker = "\n//////////////////////////////////////////////////////////////////////////\nvoid CSystem::CreateSystemVars()"
           end = source.find(end_marker, start)
           if start < 0 or end < 0:
               raise SystemExit("Could not isolate CSystem::Init for diagnostics")
           body = source[start:end]
-          body = body.replace(signature + "\\n{", signature + '\\n{\\n\\tfprintf(stderr, "[system-init] BEGIN\\\\n");', 1)
+          body = body.replace(signature + "\n{", signature + '\n{\n\tfprintf(stderr, "[system-init] BEGIN\\n");', 1)
           import re
           def log_stage(match):
-              label = match.group(2).replace("\\\\", "\\\\\\\\").replace('"', '\\\\\"')
-              return match.group(1) + '\\n\\tfprintf(stderr, "[system-init] stage: ' + label + '\\\\n");'
-          body, stage_count = re.subn(r'(CryLogAlways\\("([^"]+)"\\);)', log_stage, body)
+              label = match.group(2).replace("\\", "\\\\").replace('"', '\\"')
+              return match.group(1) + '\n\tfprintf(stderr, "[system-init] stage: ' + label + '\\n");'
+          body, stage_count = re.subn(r'(CryLogAlways\("([^"]+)"\);)', log_stage, body)
           if stage_count < 8:
               raise SystemExit(f"Expected CSystem::Init stage logs, found {stage_count}")
           def log_failure(match):
               indent = match.group(1)
-              return indent + 'fprintf(stderr, "[system-init] FAILED at SystemInit.cpp:%d\\\\n", __LINE__);\\n' + indent + match.group(2)
-          body, failure_count = re.subn(r'(?m)^([ \\t]*)(return (?:\\(false\\)|false);)', log_failure, body)
+              return indent + 'fprintf(stderr, "[system-init] FAILED at SystemInit.cpp:%d\\n", __LINE__);\n' + indent + match.group(2)
+          body, failure_count = re.subn(r'(?m)^([ \t]*)(return (?:\(false\)|false);)', log_failure, body)
           if failure_count < 8:
               raise SystemExit(f"Expected multiple CSystem::Init failure exits, found {failure_count}")
-          complete_anchor = "\\tSetAffinity();"
+          complete_anchor = "\tSetAffinity();"
           if body.count(complete_anchor) != 1:
               raise SystemExit("Expected CSystem::Init completion point was not found exactly once")
-          body = body.replace(complete_anchor, '\\tfprintf(stderr, "[system-init] COMPLETE\\\\n");\\n' + complete_anchor, 1)
+          body = body.replace(complete_anchor, '\tfprintf(stderr, "[system-init] COMPLETE\\n");\n' + complete_anchor, 1)
           source = source[:start] + body + source[end:]
           path.write_text(source)
           print(f"Instrumented CSystem::Init: {stage_count} stages, {failure_count} failure exits")
@@ -1605,16 +1605,16 @@ jobs:
                 throw new Error("CryEngine dynamic module loading failed: " + loaderFailures.join(" | "));
               }
               const systemFactoryReturnedObject = messages.some(message =>
-                /\\[wasm-dlopen\\] returned from CreateSystemInterface system=0x[1-9a-f][0-9a-f]*/i.test(message)
+                /\[wasm-dlopen\] returned from CreateSystemInterface system=0x[1-9a-f][0-9a-f]*/i.test(message)
               );
               const systemInitCompleted = messages.some(message =>
-                /\\[system-init\\] COMPLETE/.test(message)
+                /\[system-init\] COMPLETE/.test(message)
               );
               if (!systemFactoryReturnedObject) {
                 throw new Error("CrySystem did not return a valid ISystem object from CreateSystemInterface");
               }
               if (!systemInitCompleted) {
-                const lastInitStage = messages.filter(message => /\\[system-init\\]/.test(message)).slice(-8);
+                const lastInitStage = messages.filter(message => /\[system-init\]/.test(message)).slice(-8);
                 throw new Error("CSystem::Init did not complete. Last diagnostics: " + lastInitStage.join(" | "));
               }
             } finally {
