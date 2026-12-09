@@ -1,0 +1,79 @@
+name: Inspect and extract archived Far Cry trial
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/inspect-farcry-trial.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: farcry-trial-inspect
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Download the verified archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p work
+          cd work
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 10 \
+            --connect-timeout 60 --max-time 5400 \
+            --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36" \
+            --output FarCry_Setup.zip \
+            "https://archive.org/download/farcry-files/Files/Free%20Ad-supported%20Trial/FarCry_Setup.zip"
+          echo "Downloaded $(stat -c%s FarCry_Setup.zip) bytes"
+          echo "ffdc53c395c2d9f84078ea0ee535d0cba183f1995a347202bff008096a6fec28  FarCry_Setup.zip" | sha256sum -c -
+          unzip -q FarCry_Setup.zip -d installer
+          ls -lah installer/"FarCry Install"
+      - name: Inspect InstallShield cabinets and extract game files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unshield p7zip-full
+          cd work/installer/"FarCry Install"
+          mkdir -p ../../extracted
+          {
+            echo "=== data1.cab listing ==="
+            unshield l data1.cab || true
+            echo "=== data2.cab listing ==="
+            unshield l data2.cab || true
+            echo "=== 7z data1.cab listing ==="
+            7z l data1.cab || true
+            echo "=== 7z data2.cab listing ==="
+            7z l data2.cab || true
+          } > ../../cabinet-listing.txt 2>&1
+          unshield -d ../../extracted x data1.cab
+          unshield -d ../../extracted x data2.cab || true
+          cd ../../extracted
+          find . -type f -printf '%s\t%p\n' | sort -nr > ../file-inventory.tsv
+          echo "Extracted files: $(find . -type f | wc -l)"
+          echo "Total bytes: $(du -sb . | cut -f1)"
+          echo "Largest files:"
+          head -n 40 ../file-inventory.tsv
+          echo "Game asset extensions:"
+          find . -type f | awk -F. 'NF>1 {e=tolower($NF); c[e]++} END {for(e in c) print c[e],e}' | sort -nr | head -n 60
+          echo "Potential game data directories:"
+          find . -type d | grep -Ei 'data|level|shader|texture|sound|game|system' | head -n 120 || true
+      - name: Upload inspection report and extracted files temporarily
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-trial-extraction-inspection
+          path: |
+            work/cabinet-listing.txt
+            work/file-inventory.tsv
+            work/extracted/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

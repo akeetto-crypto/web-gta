@@ -1,0 +1,75 @@
+name: Inspect and clean temporary Far Cry trial artifacts
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/prepare-farcry-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: farcry-private-assets
+  cancel-in-progress: true
+
+jobs:
+  inspect-and-clean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Download extracted trial only for local inventory
+        uses: actions/download-artifact@v4
+        with:
+          name: farcry-trial-extraction-inspection
+          run-id: 48249295012
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: trial
+
+      - name: Inspect game layout without republishing proprietary assets
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ROOT="trial/extracted"
+          test -d "$ROOT/FCData"
+          test -d "$ROOT/SP_Levels"
+          {
+            echo "Far Cry trial extraction layout"
+            echo "FCData:"
+            du -sh "$ROOT/FCData"
+            find "$ROOT/FCData" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo
+            echo "SP_Levels:"
+            du -sh "$ROOT/SP_Levels"
+            find "$ROOT/SP_Levels" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+            echo
+            echo "Fort level:"
+            find "$ROOT/SP_Levels/Fort" -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -n 30
+            echo
+            echo "Top-level install files:"
+            find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%y %f %s bytes\n' | sort
+          } | tee game-layout-report.txt
+          test -s "$ROOT/FCData/Objects.pak"
+          test -s "$ROOT/FCData/Textures.pak"
+          test -s "$ROOT/SP_Levels/Fort/level.pak"
+
+      - name: Delete temporary artifacts containing game data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/16257818191" || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/16239025144" || true
+          echo "Requested deletion of the extracted trial and original installer artifacts."
+
+      - name: Upload non-sensitive layout report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-trial-layout-report
+          path: game-layout-report.txt
+          if-no-files-found: error
+          retention-days: 7

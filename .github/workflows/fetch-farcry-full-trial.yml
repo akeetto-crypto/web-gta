@@ -1,0 +1,59 @@
+name: Fetch archived Far Cry full trial
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/fetch-farcry-full-trial.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: farcry-full-trial-fetch
+  cancel-in-progress: true
+
+jobs:
+  fetch-trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Download archived Far Cry full trial
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p download
+          cd download
+          url="https://archive.org/download/farcry-files/Files/Free%20Ad-supported%20Trial/FarCry_Setup.zip"
+          echo "Source: $url"
+          curl --fail --location --retry 3 --retry-all-errors --retry-delay 10 \
+            --connect-timeout 60 --max-time 4800 \
+            --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36" \
+            --dump-header response.headers --output FarCry_Setup.zip "$url"
+          size=$(stat -c%s FarCry_Setup.zip)
+          echo "Downloaded bytes: $size"
+          file FarCry_Setup.zip
+          if [ "$size" -lt 2000000000 ]; then
+            echo "Downloaded file is smaller than the documented 2.7 GB archive."
+            cat response.headers
+            exit 1
+          fi
+          echo "SHA256:"
+          sha256sum FarCry_Setup.zip
+          echo "ZIP integrity test:"
+          unzip -tq FarCry_Setup.zip
+          echo "Archive contents (first 120 entries):"
+          unzip -Z1 FarCry_Setup.zip | head -n 120 || true
+          echo "Archive summary:"
+          unzip -l FarCry_Setup.zip | tail -n 4
+      - name: Store as a short-lived private Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-full-trial-private
+          path: download/FarCry_Setup.zip
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

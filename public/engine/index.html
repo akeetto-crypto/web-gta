@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101416">
+  <title>Far Cry — CryEngine WASM test</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101416;color:#e8eeee;font:14px system-ui,sans-serif}
+    #canvas{display:block;width:100vw;height:100dvh;background:#101416;outline:none}
+    #panel{position:fixed;z-index:2;left:12px;top:12px;max-width:min(560px,calc(100vw - 48px));padding:12px 14px;background:#111b1de8;border:1px solid #536466;border-radius:8px;white-space:pre-wrap;pointer-events:none}
+    #title{font-weight:700;margin-bottom:6px}#status{color:#c6d5d5}#log{max-height:30vh;overflow:hidden;color:#9eaeae;font:11px ui-monospace,monospace}
+  </style>
+</head>
+<body>
+  <div id="panel"><div id="title">FAR CRY · CRYENGINE 1 / WEBASSEMBLY</div><div id="status">Загрузка движка…</div><div id="log"></div></div>
+  <canvas id="canvas" tabindex="0"></canvas>
+  <script>
+    const statusNode=document.getElementById("status"),logNode=document.getElementById("log");
+    const log=(...args)=>{const line=args.map(x=>typeof x==="string"?x:JSON.stringify(x)).join(" ");logNode.textContent=(logNode.textContent+"\n"+line).slice(-3500);};
+    window.addEventListener("error",e=>{statusNode.textContent="Ошибка браузера: "+e.message;log(e.message);});
+    window.addEventListener("unhandledrejection",e=>{statusNode.textContent="Ошибка запуска: "+String(e.reason);log(String(e.reason));});
+    var Module={
+      canvas:document.getElementById("canvas"),
+      INITIAL_MEMORY:67108864,
+      locateFile:path=>"./wasm32-Release/"+path,
+      print:(...args)=>log(...args),
+      printErr:(...args)=>{log("ERROR:",...args);statusNode.textContent="Движок сообщил об ошибке — подробности ниже";},
+      onRuntimeInitialized:()=>{try{const gl=Module.createContext(Module.canvas,true,true,{majorVersion:2,depth:true,stencil:true,alpha:false,antialias:false});if(!gl)throw new Error("Could not create initial WebGL2 context");log("WebGL2 context created",gl.getParameter(gl.RENDERER));}catch(e){window.__engineAbort="WebGL2 initialization failed: "+e;throw e;}statusNode.textContent="Среда Emscripten и WebGL2 запущены. Инициализация CryEngine…";log("Runtime initialized");},
+      onAbort:reason=>{statusNode.textContent="CryEngine остановился: "+reason;log("ABORT:",reason);}
+    };
+  </script>
+  <script src="./wasm32-Release/FarCry.js"></script>
+</body>
+</html>

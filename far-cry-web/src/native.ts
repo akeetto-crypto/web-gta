@@ -275,6 +275,30 @@ function frame(now: number) {
 }
 requestAnimationFrame(frame);
 
+function findLandSpawn(world: { heightAt(x: number, z: number): number }, size: number, unit: number, waterLevel: number) {
+  // The geometric centre of Research can fall in the sea. Search the heightmap
+  // for the nearest dry, walkable point so the first frame starts on land.
+  let best: { x: number; z: number; y: number; score: number } | null = null;
+  let highest: { x: number; z: number; y: number } | null = null;
+  const step = 8;
+  for (let z = 2; z < size - 2; z += step) {
+    for (let x = 2; x < size - 2; x += step) {
+      const y = world.heightAt(x, z);
+      if (!highest || y > highest.y) highest = { x, z, y };
+      if (y < waterLevel + 1.8) continue;
+      const dx = (world.heightAt(x + 1, z) - world.heightAt(x - 1, z)) / (2 * unit);
+      const dz = (world.heightAt(x, z + 1) - world.heightAt(x, z - 1)) / (2 * unit);
+      const slope = Math.hypot(dx, dz);
+      if (slope > 0.72) continue;
+      const distance = Math.hypot(x - size / 2, z - size / 2);
+      const score = distance + slope * 36;
+      if (!best || score < best.score) best = { x, z, y, score };
+    }
+  }
+  const point = best ?? highest ?? { x: size / 2, z: size / 2, y: world.heightAt(size >> 1, size >> 1) };
+  return { x: point.x * unit, y: point.y, z: point.z * unit };
+}
+
 async function start() {
   setLoading('ПОДКЛЮЧЕНИЕ', 'Проверка потоковой загрузки и локального кэша…', 4);
   try { await navigator.storage?.persist?.(); } catch { /* browser may decline */ }
@@ -303,9 +327,8 @@ async function start() {
   heightMap = world.heights;
   heightSampler = world.heightAt;
   scene.add(world.terrain, world.water);
-  const spawnX = mapSize * mapUnit * 0.5;
-  const spawnZ = mapSize * mapUnit * 0.5;
-  camera.position.set(spawnX, world.heightAt(mapSize >> 1, mapSize >> 1) + 1.72, spawnZ);
+  const spawn = findLandSpawn(world, mapSize, mapUnit, waterHeight);
+  camera.position.set(spawn.x, spawn.y + 1.72, spawn.z);
   setLoading('НАПОЛНЕНИЕ ОСТРОВА', 'Загрузка оригинальных моделей CryEngine 1…', 82);
   const objectsPak = await openNestedPak(rootZip, 'rom/fcdata/objects.pak');
   const vegetation = await addResearchVegetation(objectsPak, scene, world, mapSize, mapUnit, waterHeight, camera.position, (detail, percent) => setLoading('НАПОЛНЕНИЕ ОСТРОВА', detail, percent));
