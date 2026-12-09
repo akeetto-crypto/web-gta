@@ -35,7 +35,7 @@ if (ENVIRONMENT_IS_NODE) {
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: /tmp/tmpnpkyrz4n.js
+// include: /tmp/tmprt1_7weq.js
 
   Module['expectedDataFileDownloads'] ??= 0;
   Module['expectedDataFileDownloads']++;
@@ -216,21 +216,21 @@ var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
 
   })();
 
-// end include: /tmp/tmpnpkyrz4n.js
-// include: /tmp/tmpycl1gfou.js
+// end include: /tmp/tmprt1_7weq.js
+// include: /tmp/tmp6i9ua078.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if (Module['$ww'] || (typeof ENVIRONMENT_IS_PTHREAD != 'undefined' && ENVIRONMENT_IS_PTHREAD)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: /tmp/tmpycl1gfou.js
-// include: /tmp/tmp2ty3fv0c.js
+  // end include: /tmp/tmp6i9ua078.js
+// include: /tmp/tmprc0lk05u.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (Module['preRun'].indexOf(task) < 0) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: /tmp/tmp2ty3fv0c.js
+  // end include: /tmp/tmprc0lk05u.js
 
 
 // Sometimes an existing Module object exists with properties
@@ -18364,15 +18364,33 @@ var ASM_CONSTS = {
 
   
   var _emscripten_webgl_destroy_context = (contextHandle) => {
-      if (GL.currentContext == contextHandle) GL.currentContext = 0;
-      GL.deleteContext(contextHandle);
-    };
+    var context = GL.contexts && GL.contexts[contextHandle];
+    console.warn("[webgl-bridge] keeping WebGL context alive", {
+      contextHandle: contextHandle, exists: !!context,
+      hasGLctx: !!(context && context.GLctx),
+      savedHandle: Module['__farcryGLContextHandle']
+    });
+    // Keep the single browser canvas context alive while CryEngine
+    // initializes its renderer and legacy window teardown paths.
+    if (!context || !context.GLctx) return;
+    if (GL.currentContext === context) GL.makeContextCurrent(contextHandle);
+  };
   _emscripten_webgl_destroy_context.sig = 'ip';
 
   var _emscripten_webgl_make_context_current = (contextHandle) => {
-      var success = GL.makeContextCurrent(contextHandle);
-      return success ? 0 : -5;
-    };
+    var requested = contextHandle;
+    var fallback = Module['__farcryGLContextHandle'];
+    if (!contextHandle && fallback && GL.contexts && GL.contexts[fallback] && GL.contexts[fallback].GLctx) {
+      contextHandle = fallback;
+    }
+    var success = !!(contextHandle && GL.contexts && GL.contexts[contextHandle] && GL.contexts[contextHandle].GLctx);
+    if (success) GL.makeContextCurrent(contextHandle);
+    console.warn("[webgl-bridge] make context current", {
+      requested: requested, selected: contextHandle,
+      success: success, current: GL.currentContext && GL.currentContext.handle
+    });
+    return success ? 0 : -5;
+  };
   _emscripten_webgl_make_context_current.sig = 'ip';
 
   var _emscripten_wget_data = (url, pbuffer, pnum, perror) => {
