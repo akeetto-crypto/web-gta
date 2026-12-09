@@ -1,0 +1,60 @@
+name: Download original Far Cry Demo 1
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/download-farcry-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  download-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Download Demo #1 from public mirrors
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p downloads
+          urls=(
+            "https://www.ausgamers.com/files/mirror.php/4189"
+            "https://www.moddb.com/downloads/start/169189"
+          )
+          for i in "${!urls[@]}"; do
+            echo "Attempt $((i+1)): ${urls[$i]}"
+            if curl --location --fail --show-error --retry 3 --retry-all-errors \
+              --retry-delay 5 --connect-timeout 30 --max-time 2700 \
+              --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36" \
+              --output downloads/FarCry-Demo-1.zip "${urls[$i]}"; then
+              size=$(stat -c%s downloads/FarCry-Demo-1.zip)
+              echo "Downloaded bytes: $size"
+              if [ "$size" -gt 450000000 ] && unzip -tq downloads/FarCry-Demo-1.zip >/dev/null; then
+                echo "Archive passed size and ZIP integrity checks."
+                sha256sum downloads/FarCry-Demo-1.zip | tee downloads/SHA256SUMS.txt
+                md5sum downloads/FarCry-Demo-1.zip | tee downloads/MD5SUMS.txt
+                exit 0
+              fi
+              echo "Response was not a complete Demo #1 ZIP; trying next mirror."
+              rm -f downloads/FarCry-Demo-1.zip
+            else
+              echo "Mirror request failed; trying next mirror."
+              rm -f downloads/FarCry-Demo-1.zip
+            fi
+          done
+          echo "All public mirrors failed from the GitHub-hosted runner."
+          exit 1
+
+      - name: Upload original demo as a private workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: far-cry-demo-1-original
+          path: downloads/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
