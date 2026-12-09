@@ -35,7 +35,7 @@ if (ENVIRONMENT_IS_NODE) {
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: /tmp/tmpxnq93l4j.js
+// include: /tmp/tmp3rub2s7s.js
 
   Module['expectedDataFileDownloads'] ??= 0;
   Module['expectedDataFileDownloads']++;
@@ -212,25 +212,25 @@ var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
     }
 
     }
-    loadPackage({"files": [{"filename": "/libCry3DEngine.so", "start": 0, "end": 1116134}, {"filename": "/libCryAISystem.so", "start": 1116134, "end": 1640715}, {"filename": "/libCryAnimation.so", "start": 1640715, "end": 2627454}, {"filename": "/libCryEntitySystem.so", "start": 2627454, "end": 2981138}, {"filename": "/libCryFont.so", "start": 2981138, "end": 3409555}, {"filename": "/libCryGame.so", "start": 3409555, "end": 7062155}, {"filename": "/libCryInput.so", "start": 7062155, "end": 8591575}, {"filename": "/libCryMovie.so", "start": 8591575, "end": 8976718}, {"filename": "/libCryNetwork.so", "start": 8976718, "end": 9318298}, {"filename": "/libCryPhysics.so", "start": 9318298, "end": 12552919}, {"filename": "/libCryScriptSystem.so", "start": 12552919, "end": 12774639}, {"filename": "/libCrySoundSystem.so", "start": 12774639, "end": 13358530}, {"filename": "/libCrySystem.so", "start": 13358530, "end": 16049946}, {"filename": "/libXRenderNULL.so", "start": 16049946, "end": 18021856}, {"filename": "/libXRenderOGL.so", "start": 18021856, "end": 21485005}], "remote_package_size": 21485005});
+    loadPackage({"files": [{"filename": "/libCry3DEngine.so", "start": 0, "end": 1116134}, {"filename": "/libCryAISystem.so", "start": 1116134, "end": 1640715}, {"filename": "/libCryAnimation.so", "start": 1640715, "end": 2627454}, {"filename": "/libCryEntitySystem.so", "start": 2627454, "end": 2981138}, {"filename": "/libCryFont.so", "start": 2981138, "end": 3409555}, {"filename": "/libCryGame.so", "start": 3409555, "end": 7062155}, {"filename": "/libCryInput.so", "start": 7062155, "end": 8591575}, {"filename": "/libCryMovie.so", "start": 8591575, "end": 8976718}, {"filename": "/libCryNetwork.so", "start": 8976718, "end": 9318298}, {"filename": "/libCryPhysics.so", "start": 9318298, "end": 12552919}, {"filename": "/libCryScriptSystem.so", "start": 12552919, "end": 12774639}, {"filename": "/libCrySoundSystem.so", "start": 12774639, "end": 13358530}, {"filename": "/libCrySystem.so", "start": 13358530, "end": 16051134}, {"filename": "/libXRenderNULL.so", "start": 16051134, "end": 18023044}, {"filename": "/libXRenderOGL.so", "start": 18023044, "end": 21486193}], "remote_package_size": 21486193});
 
   })();
 
-// end include: /tmp/tmpxnq93l4j.js
-// include: /tmp/tmpjkutp8eh.js
+// end include: /tmp/tmp3rub2s7s.js
+// include: /tmp/tmpg987k4m4.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if (Module['$ww'] || (typeof ENVIRONMENT_IS_PTHREAD != 'undefined' && ENVIRONMENT_IS_PTHREAD)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: /tmp/tmpjkutp8eh.js
-// include: /tmp/tmp_ge1zebv.js
+  // end include: /tmp/tmpg987k4m4.js
+// include: /tmp/tmp_uzvwecv.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (Module['preRun'].indexOf(task) < 0) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: /tmp/tmp_ge1zebv.js
+  // end include: /tmp/tmp_uzvwecv.js
 
 
 // Sometimes an existing Module object exists with properties
