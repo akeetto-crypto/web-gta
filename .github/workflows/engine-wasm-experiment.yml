@@ -1036,9 +1036,24 @@ jobs:
           new = """var _SDL_GL_MakeCurrent = (window, context) => {
             var current = Module['ctx'];
             var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
-            if (handle && GL.makeContextCurrent(handle)) return 1;
+            if (handle && GL.makeContextCurrent(handle)) return 0;
             return -1;
           };"""
+          if source.count("var _glFinish = () => GLctx.finish();") != 1:
+              raise SystemExit("Expected one generated _glFinish implementation")
+          source = source.replace(
+              "var _glFinish = () => GLctx.finish();",
+              """var _glFinish = () => {
+            if (!GLctx) {
+              var current = Module['ctx'];
+              var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
+              if (handle) GL.makeContextCurrent(handle);
+            }
+            if (!GLctx) throw new Error("CryEngine called glFinish without an active WebGL context");
+            return GLctx.finish();
+          };""",
+              1
+          )
           if source.count(old) != 1:
               raise SystemExit("Expected the SDL_GL_MakeCurrent compatibility stub exactly once")
           path.write_text(source.replace(old, new, 1))
