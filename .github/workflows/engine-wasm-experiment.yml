@@ -848,6 +848,61 @@ jobs:
               cmake_source += "\nif (EMSCRIPTEN)\n    target_sources(${PROJECT_NAME} PRIVATE ASEQueryWasmStubs.cpp)\nendif()\n"
               cmake.write_text(cmake_source)
 
+          gl = Path("engine/SourceCode/RenderDll/XRenderOGL/GLSystem.cpp")
+          gl_source = gl.read_text()
+          linux_only_blocks = [
+              ("#ifdef __linux\n// a function from whatever is loaded", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n// a function from whatever is loaded"),
+              ("#ifdef __linux\n  // In OpenGL 3.0+ / Core Profile", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n  // In OpenGL 3.0+ / Core Profile"),
+              ("#ifdef __linux\nstatic void* s_glHandles", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\nstatic void* s_glHandles"),
+              ("#ifdef __linux\n  EnsureGLHandlesLoaded();", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n  EnsureGLHandlesLoaded();"),
+              ("#ifdef __linux\n  if (!ProcAddress)\n    ProcAddress = DefaultGLSym(Name);", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n  if (!ProcAddress)\n    ProcAddress = DefaultGLSym(Name);"),
+              ("#ifdef __linux\n    if (!ProcAddress)\n      ProcAddress = DefaultGLSym(Name);", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n    if (!ProcAddress)\n      ProcAddress = DefaultGLSym(Name);"),
+              ("#ifdef __linux\n  // If gl4es is available", "#if defined(__linux) && !defined(__EMSCRIPTEN__)\n  // If gl4es is available")
+          ]
+          for old, new in linux_only_blocks:
+              if gl_source.count(old) != 1:
+                  raise SystemExit("Expected one Linux-only GL block: " + old.splitlines()[-1])
+              gl_source = gl_source.replace(old, new, 1)
+
+          old_context = """#else
+            rc->m_Context = SDL_GL_CreateContext(win);
+          #endif
+            if (rc->m_Context)"""
+          new_context = """#else
+          #ifdef __EMSCRIPTEN__
+            SDL_GL_ResetAttributes();
+            SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+            SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+            SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+            SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+            SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+            SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+            SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+          #endif
+            rc->m_Context = SDL_GL_CreateContext(win);
+          #endif
+            if (rc->m_Context)"""
+          if gl_source.count(old_context) != 1:
+              raise SystemExit("Expected SDL context creation block was not found exactly once")
+          gl_source = gl_source.replace(old_context, new_context, 1)
+
+          old_extra_context = """bool CGLRenderer::CreateContext(WIN_HWND hWnd, bool bAllowFSAA)
+          {
+          #ifndef __linux"""
+          new_extra_context = """bool CGLRenderer::CreateContext(WIN_HWND hWnd, bool bAllowFSAA)
+          {
+          #if defined(__EMSCRIPTEN__)
+            // The browser renderer uses the single SDL/WebGL context created during Init.
+            return false;
+          #elif !defined(__linux)"""
+          if gl_source.count(old_extra_context) != 1:
+              raise SystemExit("Expected extra-context platform branch was not found exactly once")
+          gl_source = gl_source.replace(old_extra_context, new_extra_context, 1)
+          gl.write_text(gl_source)
+
           print("Guarded CrySystem factories and added no-op ASE callbacks for the single-player WASM target")
           PY
 
