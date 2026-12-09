@@ -1111,12 +1111,12 @@ jobs:
                   continue
               try:
                   data = path.read_bytes()
-                  if b"\\0" in data:
+                  if b"\0" in data:
                       continue
                   text = data.decode("utf-8")
               except (OSError, UnicodeDecodeError):
                   continue
-              roots.update(re.findall(r"/home/runner/work/_temp/[^/\\s;]+/emsdk-main", text))
+              roots.update(re.findall(r"/home/runner/work/_temp/[^/\s;]+/emsdk-main", text))
           if roots:
               changed = 0
               for path in build.rglob("*"):
@@ -1124,7 +1124,7 @@ jobs:
                       continue
                   try:
                       data = path.read_bytes()
-                      if b"\\0" in data:
+                      if b"\0" in data:
                           continue
                       text = data.decode("utf-8")
                   except (OSError, UnicodeDecodeError):
