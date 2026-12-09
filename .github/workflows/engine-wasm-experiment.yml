@@ -33,6 +33,17 @@ jobs:
           version: 3.1.74
           actions-cache-folder: emsdk-cache
 
+      - name: Pin Emscripten paths for reusable CMake cache
+        run: |
+          stable="$GITHUB_WORKSPACE/.emsdk-stable"
+          ln -sfn "$EMSDK" "$stable"
+          node_dir="$(find "$stable/node" -mindepth 1 -maxdepth 1 -type d -name '*_64bit' | head -n 1)"
+          test -n "$node_dir"
+          echo "EMSDK=$stable" >> "$GITHUB_ENV"
+          echo "EMSDK_NODE=$node_dir/bin/node" >> "$GITHUB_ENV"
+          echo "$stable/upstream/emscripten" >> "$GITHUB_PATH"
+          echo "Pinned Emscripten SDK at $stable"
+
       - name: Enable Emscripten shared side modules in CMake
         run: |
           python3 - <<'PY'
@@ -948,6 +959,35 @@ jobs:
           print("Guarded CrySystem factories and added no-op ASE callbacks for the single-player WASM target")
           PY
 
+      - name: Preserve timestamps for unchanged CryEngine sources
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+
+          root = Path("engine")
+          source_time = int(subprocess.check_output(
+              ["git", "-C", str(root), "log", "-1", "--format=%ct"], text=True
+          ).strip())
+          status = subprocess.check_output(
+              ["git", "-C", str(root), "status", "--porcelain", "-z"]
+          ).decode("utf-8", "surrogateescape").split("\\0")
+          modified = {entry[3:] for entry in status if entry}
+          tracked = subprocess.check_output(
+              ["git", "-C", str(root), "ls-files", "-z"]
+          ).decode("utf-8", "surrogateescape").split("\\0")
+          normalized = 0
+          for name in tracked:
+              if not name or name in modified:
+                  continue
+              target = root / name
+              if target.is_file():
+                  os.utime(target, (source_time, source_time))
+                  normalized += 1
+          print(f"Normalized timestamps for {normalized} unchanged tracked files; patched files retain fresh timestamps.")
+          PY
+
       - name: Preflight legacy C++ and smart-pointer checks
         timeout-minutes: 5
         run: |
@@ -1004,6 +1044,9 @@ jobs:
         with:
           key: cryengine-emscripten-3.1.74
 
+      - name: Increase compiler cache capacity
+        run: ccache --max-size=2G
+
       - name: Restore incremental CryEngine build cache
         id: cryengine-build-cache
         uses: actions/cache/restore@v4
@@ -1011,9 +1054,9 @@ jobs:
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
-          key: cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-${{ github.run_id }}
+          key: cryengine-incremental-v2-${{ runner.os }}-emsdk-3.1.74-stable-${{ github.run_id }}
           restore-keys: |
-            cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-
+            cryengine-incremental-v2-${{ runner.os }}-emsdk-3.1.74-stable-
 
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
@@ -1044,7 +1087,7 @@ jobs:
           path: |
             engine/build-wasm
             engine/bin/wasm32-Release
-          key: cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-${{ github.run_id }}
+          key: cryengine-incremental-v2-${{ runner.os }}-emsdk-3.1.74-stable-${{ github.run_id }}
 
       - name: Bridge SDL GL current-context calls to the browser WebGL context
         run: |
