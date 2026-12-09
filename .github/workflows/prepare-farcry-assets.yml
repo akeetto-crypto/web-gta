@@ -1,4 +1,4 @@
-name: Prepare private Far Cry trial game assets
+name: Inspect and clean temporary Far Cry trial artifacts
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: read
+  actions: write
   contents: read
 
 concurrency:
@@ -17,11 +17,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  prepare:
+  inspect-and-clean:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - name: Download previously extracted private trial archive
+      - name: Download extracted trial only for local inventory
         uses: actions/download-artifact@v4
         with:
           name: farcry-trial-extraction-inspection
@@ -30,39 +30,46 @@ jobs:
           repository: ${{ github.repository }}
           path: trial
 
-      - name: Inventory and package game data only
+      - name: Inspect game layout without republishing proprietary assets
         shell: bash
         run: |
           set -Eeuo pipefail
           ROOT="trial/work/extracted"
           test -d "$ROOT/FCData"
           test -d "$ROOT/SP_Levels"
-          echo "=== Top-level files and directories ==="
-          find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%y %f %s bytes\n' | sort
-          echo "=== Main data sizes ==="
-          du -sh "$ROOT/FCData" "$ROOT/SP_Levels" "$ROOT/MP_Levels" 2>/dev/null || true
-          mkdir -p private-game-assets
-          cp -a "$ROOT/FCData" private-game-assets/
-          cp -a "$ROOT/SP_Levels" private-game-assets/
-          if [ -d "$ROOT/MP_Levels" ]; then cp -a "$ROOT/MP_Levels" private-game-assets/; fi
-          for item in "$ROOT"/*.cfg "$ROOT"/*.ini "$ROOT"/*.lua "$ROOT"/Scripts "$ROOT"/Shaders "$ROOT"/Languages; do
-            [ -e "$item" ] || continue
-            cp -a "$item" private-game-assets/
-          done
-          find private-game-assets -type f -printf '%s\t%p\n' | sort -nr > private-game-assets/inventory.tsv
-          echo "Selected files: $(find private-game-assets -type f | wc -l)"
-          echo "Selected size: $(du -sh private-game-assets | cut -f1)"
-          echo "Largest selected files:"
-          head -n 25 private-game-assets/inventory.tsv
-          test -s private-game-assets/FCData/Objects.pak
-          test -s private-game-assets/FCData/Textures.pak
-          test -s private-game-assets/SP_Levels/Fort/level.pak
+          {
+            echo "Far Cry trial extraction layout"
+            echo "FCData:"
+            du -sh "$ROOT/FCData"
+            find "$ROOT/FCData" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo
+            echo "SP_Levels:"
+            du -sh "$ROOT/SP_Levels"
+            find "$ROOT/SP_Levels" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+            echo
+            echo "Fort level:"
+            find "$ROOT/SP_Levels/Fort" -maxdepth 2 -type f -printf '%s %p\n' | sort -nr | head -n 30
+            echo
+            echo "Top-level install files:"
+            find "$ROOT" -mindepth 1 -maxdepth 1 -printf '%y %f %s bytes\n' | sort
+          } | tee game-layout-report.txt
+          test -s "$ROOT/FCData/Objects.pak"
+          test -s "$ROOT/FCData/Textures.pak"
+          test -s "$ROOT/SP_Levels/Fort/level.pak"
 
-      - name: Upload private game assets temporarily
+      - name: Delete temporary artifacts containing game data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/16257818191" || true
+          gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/16239025144" || true
+          echo "Requested deletion of the extracted trial and original installer artifacts."
+
+      - name: Upload non-sensitive layout report only
         uses: actions/upload-artifact@v4
         with:
-          name: farcry-trial-game-assets-private
-          path: private-game-assets/
+          name: farcry-trial-layout-report
+          path: game-layout-report.txt
           if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
+          retention-days: 7
