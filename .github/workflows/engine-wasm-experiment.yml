@@ -1007,6 +1007,13 @@ jobs:
               return imports, exports
 
           _, main_exports = parse_module(main)
+          parsed_modules = {}
+          all_exports = set(main_exports)
+          for library in modules:
+              imports, exports = parse_module(library)
+              parsed_modules[library.name] = (imports, exports)
+              all_exports.update(exports)
+
           required_stubs = {
               "ASEQuery_initialize", "ASEQuery_shutdown", "ASEQuery_check",
               "ASEQuery_status", "ASEQuery_addrule", "ASEQuery_addplayer"
@@ -1028,11 +1035,10 @@ jobs:
               "libCryGame.so": "CreateGameInstance",
               "libCryAISystem.so": "CreateAISystem"
           }
-          by_name = {path.name: path for path in modules}
           for library, symbol in expected_factories.items():
-              if library not in by_name:
+              if library not in parsed_modules:
                   raise SystemExit(f"Missing side module: {library}")
-              _, exports = parse_module(by_name[library])
+              _, exports = parsed_modules[library]
               if symbol not in exports:
                   raise SystemExit(f"{library} does not export {symbol}")
 
@@ -1040,16 +1046,42 @@ jobs:
               "memory", "__indirect_function_table", "__memory_base",
               "__table_base", "__stack_pointer"
           }
+          runtime_exact = {
+              "__assert_fail", "__resumeException", "llvm_eh_typeid_for", "exit"
+          }
+          openal_runtime = {
+              "alBufferData", "alDeleteBuffers", "alDeleteSources", "alGenBuffers",
+              "alGenSources", "alGetBufferi", "alGetError", "alGetListenerf",
+              "alGetSourcef", "alGetSourcei", "alListener3f", "alListenerfv",
+              "alSource3f", "alSourcePause", "alSourcePlay", "alSourceQueueBuffers",
+              "alSourceStop", "alSourceUnqueueBuffers", "alSourcef", "alSourcei",
+              "alcCloseDevice", "alcCreateContext", "alcDestroyContext",
+              "alcGetString", "alcMakeContextCurrent", "alcOpenDevice"
+          }
+
+          def is_runtime_symbol(symbol):
+              return (
+                  symbol.startswith("invoke_")
+                  or symbol.startswith("emscripten_")
+                  or symbol.startswith("__cxa_")
+                  or symbol in runtime_exact
+                  or symbol in openal_runtime
+              )
+
           unresolved = []
-          for library in modules:
-              imports, _ = parse_module(library)
+          for library, (imports, _) in parsed_modules.items():
               for module_name, symbol in imports:
-                  if module_name == "env" and symbol not in main_exports and symbol not in special_imports:
-                      unresolved.append(f"{library.name}: {symbol}")
+                  if (
+                      module_name in {"env", "GOT.func", "GOT.mem"}
+                      and symbol not in all_exports
+                      and symbol not in special_imports
+                      and not is_runtime_symbol(symbol)
+                  ):
+                      unresolved.append(f"{library}: {module_name}.{symbol}")
           if unresolved:
               raise SystemExit("Unresolved side-module imports:" + chr(10) + chr(10).join(unresolved))
 
-          print(f"Verified {len(modules)} side modules, {len(expected_factories)} factory exports, and all main-module imports")
+          print(f"Verified {len(modules)} side modules, {len(expected_factories)} factory exports, {len(required_stubs)} ASE stubs, and no unresolved side-module imports")
           PY
 
       - name: Instrument Emscripten dynamic loader diagnostics
