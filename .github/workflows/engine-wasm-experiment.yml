@@ -1128,10 +1128,6 @@ jobs:
           if destroy_count != 1:
               raise SystemExit("Expected one Emscripten WebGL destroy implementation; found " + str(destroy_count))
 
-          make_old = """var _emscripten_webgl_make_context_current = (contextHandle) => {
-              var success = GL.makeContextCurrent(contextHandle);
-              return success ? 0 : -5;
-            };"""
           make_new = """var _emscripten_webgl_make_context_current = (contextHandle) => {
               var requested = contextHandle;
               var fallback = Module['__farcryGLContextHandle'];
@@ -1146,9 +1142,10 @@ jobs:
               });
               return success ? 0 : -5;
             };"""
-          if source.count(make_old) != 1:
-              raise SystemExit("Expected one Emscripten WebGL make-current implementation")
-          source = source.replace(make_old, make_new, 1)
+          make_pattern = r"var _emscripten_webgl_make_context_current = \\(contextHandle\\) => \\{\\s*var success = GL\\.makeContextCurrent\\(contextHandle\\);\\s*return success \\? 0 : -5;\\s*\\};"
+          source, make_count = re.subn(make_pattern, lambda _: make_new, source, count=1)
+          if make_count != 1:
+              raise SystemExit("Expected one Emscripten WebGL make-current implementation; found " + str(make_count))
           path.write_text(source)
           print("Preserved the browser WebGL context across legacy destroy and make-current calls")
           PY
