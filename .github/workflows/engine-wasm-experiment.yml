@@ -897,6 +897,38 @@ jobs:
           path.write_text(source)
           print(f"Instrumented CSystem::Init: {stage_count} stages, {failure_count} failure exits")
 
+          # Instrument every boundary in InitScriptSystem without changing control flow.
+          path = Path("engine/SourceCode/CrySystem/SystemInit.cpp")
+          source = path.read_text()
+          start = source.find("bool CSystem::InitScriptSystem()")
+          end = source.find("bool CSystem::InitFileSystem()", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Could not isolate CSystem::InitScriptSystem")
+          body = source[start:end]
+          replacements = [
+              ('m_dll.hScript = LoadDLL("libCryScriptSystem.so");',
+               'fprintf(stderr, "[script-init] before LoadDLL libCryScriptSystem.so\\n"); fflush(stderr);\n\tm_dll.hScript = LoadDLL("libCryScriptSystem.so");\n\tfprintf(stderr, "[script-init] after LoadDLL handle=%p\\n", (void*)m_dll.hScript); fflush(stderr);'),
+              ('if(m_dll.hScript==NULL)\n\t\treturn (false);',
+               'if(m_dll.hScript==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] LoadDLL returned NULL\\n"); fflush(stderr);\n\t\treturn (false);\n\t}'),
+              ('fncCreateScriptSystem = (CREATESCRIPTSYSTEM_FNCPTR) CryGetProcAddress(m_dll.hScript,"CreateScriptSystem");',
+               'fprintf(stderr, "[script-init] before GetProcAddress CreateScriptSystem\\n"); fflush(stderr);\n\tfncCreateScriptSystem = (CREATESCRIPTSYSTEM_FNCPTR) CryGetProcAddress(m_dll.hScript,"CreateScriptSystem");\n\tfprintf(stderr, "[script-init] after GetProcAddress CreateScriptSystem=%p\\n", (void*)fncCreateScriptSystem); fflush(stderr);'),
+              ('if(fncCreateScriptSystem==NULL)\n\t{\n\t\tError( "Error initializeing ScriptSystem" );',
+               'if(fncCreateScriptSystem==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] CreateScriptSystem symbol is NULL\\n"); fflush(stderr);\n\t\tError( "Error initializeing ScriptSystem" );'),
+              ('m_pScriptSystem=fncCreateScriptSystem(this,m_pScriptSink,NULL,true);',
+               'fprintf(stderr, "[script-init] before CreateScriptSystem factory\\n"); fflush(stderr);\n\tm_pScriptSystem=fncCreateScriptSystem(this,m_pScriptSink,NULL,true);\n\tfprintf(stderr, "[script-init] after CreateScriptSystem interface=%p\\n", (void*)m_pScriptSystem); fflush(stderr);'),
+              ('if(m_pScriptSystem==NULL)\n\t{\n\t\tError( "Error initializeing ScriptSystem" );',
+               'if(m_pScriptSystem==NULL)\n\t{\n\t\tfprintf(stderr, "[script-init] factory returned NULL\\n"); fflush(stderr);\n\t\tError( "Error initializeing ScriptSystem" );'),
+              ('\treturn (true);\n}\n\n/////////////////////////////////////////////////////////////////////////////////\nbool CSystem::InitFileSystem()',
+               '\tfprintf(stderr, "[script-init] COMPLETE\\n"); fflush(stderr);\n\treturn (true);\n}\n\n/////////////////////////////////////////////////////////////////////////////////\nbool CSystem::InitFileSystem()')
+          ]
+          for before, after in replacements:
+              if body.count(before) != 1:
+                  raise SystemExit("Expected exactly one InitScriptSystem anchor: " + before[:90])
+              body = body.replace(before, after, 1)
+          source = source[:start] + body + source[end:]
+          path.write_text(source)
+          print("Instrumented InitScriptSystem LoadDLL, symbol lookup, factory, and completion")
+
           stub = Path("engine/SourceCode/FARCRY/ASEQueryWasmStubs.cpp")
           stub.write_text("""// Single-player WebAssembly build: ASE server reporting is intentionally disabled.
           #include <emscripten/emscripten.h>
@@ -1360,6 +1392,12 @@ jobs:
               imports, exports = parse_module(library)
               parsed_modules[library.name] = (imports, exports)
               all_exports.update(exports)
+              if library.name == "libCryScriptSystem.so":
+                  print("SCRIPT_SYSTEM_IMPORTS_BEGIN")
+                  for module_name, symbol in imports:
+                      print(f"  {module_name}.{symbol}")
+                  print("SCRIPT_SYSTEM_IMPORTS_END")
+                  print("SCRIPT_SYSTEM_EXPORTS=" + ", ".join(sorted(exports)))
 
           required_stubs = {
               "ASEQuery_initialize", "ASEQuery_shutdown", "ASEQuery_check",
@@ -1635,6 +1673,14 @@ jobs:
               console.log("BROWSER_SMOKE_MESSAGES_BEGIN");
               console.log(messages.join("\n"));
               console.log("BROWSER_SMOKE_MESSAGES_END");
+              const fs = require("node:fs");
+              fs.writeFileSync("wasm/browser-smoke.log", [
+                "STATE=" + JSON.stringify(state),
+                "MESSAGES:",
+                ...messages,
+                "PAGE_ERRORS:",
+                ...pageErrors
+              ].join("\n"));
               if (pageErrors.length) {
                 console.error("BROWSER_SMOKE_PAGE_ERRORS=" + JSON.stringify(pageErrors));
               }
@@ -1687,6 +1733,7 @@ jobs:
             /tmp/wasm-http.log
             wasm/smoke.html
             wasm/browser-smoke.cjs
+            wasm/browser-smoke.log
           if-no-files-found: ignore
           retention-days: 7
 
