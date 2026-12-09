@@ -1,0 +1,76 @@
+name: Fetch original Far Cry Demo 1 (temporary)
+
+on:
+  push:
+    branches:
+      - far-cry-engine-wasm
+    paths:
+      - ".github/workflows/fetch-farcry-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: farcry-demo-fetch
+  cancel-in-progress: true
+
+jobs:
+  fetch-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Download Far Cry Demo 1 from archived mirrors
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p download
+          cd download
+          urls=(
+            "https://www.ausgamers.com/files/mirror.php/4189"
+            "https://www.moddb.com/downloads/start/169189"
+            "https://www.gamefront.com/games/far-cry/file/far-cry-demo-1st-demo"
+          )
+          success=0
+          for url in "${urls[@]}"; do
+            echo "::group::Trying $url"
+            rm -f farcry-demo.zip response.headers
+            if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 30 --max-time 2400 \
+              --user-agent "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36" \
+              --dump-header response.headers --output farcry-demo.zip "$url"; then
+              size=$(stat -c%s farcry-demo.zip)
+              echo "Downloaded bytes: $size"
+              file farcry-demo.zip || true
+              if [ "$size" -gt 400000000 ] && unzip -tq farcry-demo.zip >/dev/null 2>&1; then
+                echo "Valid ZIP archive received"
+                md5sum farcry-demo.zip
+                sha1sum farcry-demo.zip
+                success=1
+                echo "::endgroup::"
+                break
+              fi
+              echo "Response was not a valid full-size ZIP; headers:"
+              cat response.headers
+            else
+              echo "curl failed for $url; response headers:"
+              cat response.headers 2>/dev/null || true
+            fi
+            echo "::endgroup::"
+          done
+          if [ "$success" -ne 1 ]; then
+            echo "All known mirrors failed to provide a valid Far Cry Demo 1 ZIP."
+            exit 1
+          fi
+          echo "Archive contents (first 100 entries):"
+          unzip -Z1 farcry-demo.zip | head -n 100 || true
+          echo "Archive summary:"
+          unzip -l farcry-demo.zip | tail -n 4
+      - name: Preserve archive as a short-lived private Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: farcry-demo-1-temporary
+          path: download/farcry-demo.zip
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
