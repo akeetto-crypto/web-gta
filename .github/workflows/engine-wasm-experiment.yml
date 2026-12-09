@@ -1138,6 +1138,7 @@ jobs:
               print(f"Normalized {len(roots)} stale Emscripten SDK roots in {changed} cached build files")
           else:
               print("No stale temporary Emscripten SDK paths found in the restored build tree")
+          PY
 
           # Keep the restored Ninja/CMake tree; CMake and Ninja rebuild stale targets only.
           mkdir -p engine/build-wasm engine/bin/wasm32-Release
