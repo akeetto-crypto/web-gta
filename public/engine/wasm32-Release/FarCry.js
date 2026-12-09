@@ -35,7 +35,7 @@ if (ENVIRONMENT_IS_NODE) {
 
 // --pre-jses are emitted after the Module integration code, so that they can
 // refer to Module (if they choose; they can also define Module)
-// include: /tmp/tmp1tv79cd_.js
+// include: /tmp/tmpbqn01sgu.js
 
   Module['expectedDataFileDownloads'] ??= 0;
   Module['expectedDataFileDownloads']++;
@@ -212,25 +212,25 @@ var REMOTE_PACKAGE_SIZE = metadata['remote_package_size'];
     }
 
     }
-    loadPackage({"files": [{"filename": "/libCry3DEngine.so", "start": 0, "end": 1116134}, {"filename": "/libCryAISystem.so", "start": 1116134, "end": 1640715}, {"filename": "/libCryAnimation.so", "start": 1640715, "end": 2627454}, {"filename": "/libCryEntitySystem.so", "start": 2627454, "end": 2981138}, {"filename": "/libCryFont.so", "start": 2981138, "end": 3409555}, {"filename": "/libCryGame.so", "start": 3409555, "end": 7062155}, {"filename": "/libCryInput.so", "start": 7062155, "end": 8591575}, {"filename": "/libCryMovie.so", "start": 8591575, "end": 8976718}, {"filename": "/libCryNetwork.so", "start": 8976718, "end": 9318298}, {"filename": "/libCryPhysics.so", "start": 9318298, "end": 12552919}, {"filename": "/libCryScriptSystem.so", "start": 12552919, "end": 12774639}, {"filename": "/libCrySoundSystem.so", "start": 12774639, "end": 13358530}, {"filename": "/libCrySystem.so", "start": 13358530, "end": 16053799}, {"filename": "/libXRenderNULL.so", "start": 16053799, "end": 18025709}, {"filename": "/libXRenderOGL.so", "start": 18025709, "end": 21405508}], "remote_package_size": 21405508});
+    loadPackage({"files": [{"filename": "/libCry3DEngine.so", "start": 0, "end": 1116134}, {"filename": "/libCryAISystem.so", "start": 1116134, "end": 1640715}, {"filename": "/libCryAnimation.so", "start": 1640715, "end": 2627454}, {"filename": "/libCryEntitySystem.so", "start": 2627454, "end": 2981138}, {"filename": "/libCryFont.so", "start": 2981138, "end": 3409555}, {"filename": "/libCryGame.so", "start": 3409555, "end": 7062155}, {"filename": "/libCryInput.so", "start": 7062155, "end": 8591575}, {"filename": "/libCryMovie.so", "start": 8591575, "end": 8976718}, {"filename": "/libCryNetwork.so", "start": 8976718, "end": 9318298}, {"filename": "/libCryPhysics.so", "start": 9318298, "end": 12552919}, {"filename": "/libCryScriptSystem.so", "start": 12552919, "end": 12774639}, {"filename": "/libCrySoundSystem.so", "start": 12774639, "end": 13358530}, {"filename": "/libCrySystem.so", "start": 13358530, "end": 16053837}, {"filename": "/libXRenderNULL.so", "start": 16053837, "end": 18025747}, {"filename": "/libXRenderOGL.so", "start": 18025747, "end": 21405546}], "remote_package_size": 21405546});
 
   })();
 
-// end include: /tmp/tmp1tv79cd_.js
-// include: /tmp/tmp99sptc0i.js
+// end include: /tmp/tmpbqn01sgu.js
+// include: /tmp/tmp6o1ktuct.js
 
     // All the pre-js content up to here must remain later on, we need to run
     // it.
     if (Module['$ww'] || (typeof ENVIRONMENT_IS_PTHREAD != 'undefined' && ENVIRONMENT_IS_PTHREAD)) Module['preRun'] = [];
     var necessaryPreJSTasks = Module['preRun'].slice();
-  // end include: /tmp/tmp99sptc0i.js
-// include: /tmp/tmp80iulgkl.js
+  // end include: /tmp/tmp6o1ktuct.js
+// include: /tmp/tmphknxxdmj.js
 
     if (!Module['preRun']) throw 'Module.preRun should exist because file support used it; did a pre-js delete it?';
     necessaryPreJSTasks.forEach((task) => {
       if (Module['preRun'].indexOf(task) < 0) throw 'All preRun tasks that exist before user pre-js code should remain after; did you replace Module or modify Module.preRun?';
     });
-  // end include: /tmp/tmp80iulgkl.js
+  // end include: /tmp/tmphknxxdmj.js
 
 
 // Sometimes an existing Module object exists with properties
@@ -31975,6 +31975,12 @@ var _main = Module['_main'] = createExportWrapper('__main_argc_argv', 2);
 var _malloc = createExportWrapper('malloc', 1);
 var _memcpy = createExportWrapper('memcpy', 3);
 var ___cxa_free_exception = createExportWrapper('__cxa_free_exception', 1);
+var _ASEQuery_initialize = Module['_ASEQuery_initialize'] = createExportWrapper('ASEQuery_initialize', 3);
+var _ASEQuery_shutdown = Module['_ASEQuery_shutdown'] = createExportWrapper('ASEQuery_shutdown', 0);
+var _ASEQuery_check = Module['_ASEQuery_check'] = createExportWrapper('ASEQuery_check', 0);
+var _ASEQuery_status = Module['_ASEQuery_status'] = createExportWrapper('ASEQuery_status', 7);
+var _ASEQuery_addrule = Module['_ASEQuery_addrule'] = createExportWrapper('ASEQuery_addrule', 2);
+var _ASEQuery_addplayer = Module['_ASEQuery_addplayer'] = createExportWrapper('ASEQuery_addplayer', 6);
 var _SDL_free = Module['_SDL_free'] = createExportWrapper('SDL_free', 1);
 var _SDL_malloc = Module['_SDL_malloc'] = createExportWrapper('SDL_malloc', 1);
 var _SDL_calloc = Module['_SDL_calloc'] = createExportWrapper('SDL_calloc', 2);
