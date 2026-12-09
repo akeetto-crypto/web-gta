@@ -884,28 +884,28 @@ jobs:
                   raise SystemExit(f"Expected one match for {label}, found {count}")
 
           replace_once(
-              r'(function errorCallback\\(e\\)\\s*\\{\\s*var filename\\s*=\\s*UTF8ToString\\(handle\\s*\\+\\s*36\\);)',
-              r'\\1\\n        console.error("[dlopen] failed", filename, e, "onerror", onerror, "tableLength", wasmTable.length);',
+              r'(function errorCallback\(e\)\s*\{\s*var filename\s*=\s*UTF8ToString\(handle\s*\+\s*36\);)',
+              r'\1\n        console.error("[dlopen] failed", filename, e, "onerror", onerror, "tableLength", wasmTable.length);',
               "Emscripten dlopen error callback"
           )
           replace_once(
-              r'(function successCallback\\(\\)\\s*\\{)',
-              r'\\1\\n        var filename = UTF8ToString(handle + 36);\\n        console.log("[dlopen] loaded", filename, "onsuccess", onsuccess);',
+              r'(function successCallback\(\)\s*\{)',
+              r'\1\n        var filename = UTF8ToString(handle + 36);\n        console.log("[dlopen] loaded", filename, "onsuccess", onsuccess);',
               "Emscripten dlopen success callback"
           )
           replace_once(
-              r'(function loadLibData\\(\\)\\s*\\{)',
-              r'\\1\\n        console.log("[dlopen] requesting", libName, "embedded", !!handle);',
+              r'(function loadLibData\(\)\s*\{)',
+              r'\1\n        console.log("[dlopen] requesting", libName, "embedded", !!handle);',
               "Emscripten loadLibData"
           )
           replace_once(
-              r'(function invoke_ii\\(index,a1\\)\\s*\\{\\s*var sp\\s*=\\s*stackSave\\(\\);\\s*try\\s*\\{\\s*)return getWasmTableEntry\\(index\\)\\(a1\\);',
-              r'\\1var entry = getWasmTableEntry(index); if (typeof entry !== "function") { console.error("[indirect-call] invalid invoke_ii", {index:index, a1:a1, tableLength:wasmTable.length, entry:entry, mirrorLength:wasmTableMirror.length, stack:(new Error()).stack}); throw new Error("Invalid WebAssembly function table entry: " + index); } return entry(a1);',
+              r'(function invoke_ii\(index,a1\)\s*\{\s*var sp\s*=\s*stackSave\(\);\s*try\s*\{\s*)return getWasmTableEntry\(index\)\(a1\);',
+              r'\1var entry = getWasmTableEntry(index); if (typeof entry !== "function") { console.error("[indirect-call] invalid invoke_ii", {index:index, a1:a1, tableLength:wasmTable.length, entry:entry, mirrorLength:wasmTableMirror.length, stack:(new Error()).stack}); throw new Error("Invalid WebAssembly function table entry: " + index); } return entry(a1);',
               "Emscripten invoke_ii wrapper"
           )
           replace_once(
-              r'(function handleError\\(error\\)\\s*\\{)',
-              r'\\1\\n        console.error("[data] package error detail", error, error && error.stack, error && error.cause);',
+              r'(function handleError\(error\)\s*\{)',
+              r'\1\n        console.error("[data] package error detail", error, error && error.stack, error && error.cause);',
               "Emscripten data package error handler"
           )
 
