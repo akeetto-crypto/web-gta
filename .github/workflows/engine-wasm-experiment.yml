@@ -1044,12 +1044,10 @@ jobs:
             });
             return ok ? 1 : 0;
           };"""
-          old_glut_destroy = """var _glutDestroyWindow = (name) => {
-              delete Module['ctx'];
-              return 1;
-            };"""
-          new_glut_destroy = """var _glutDestroyWindow = (name) => {
-              // Preserve the single browser canvas context across legacy GLUT teardown.
+          import re
+          glut_pattern = r"var _glutDestroyWindow = \\(name\\) => \\{\\s*delete Module\\['ctx'\\];\\s*return 1;\\s*\\};"
+          glut_replacement = """var _glutDestroyWindow = (name) => {
+              // Keep the browser's single canvas context alive across legacy GLUT teardown.
               if (GL.currentContext && GL.currentContext.GLctx) {
                 GL.makeContextCurrent(GL.currentContext.handle);
               }
@@ -1060,9 +1058,10 @@ jobs:
               });
               return 1;
             };"""
-          if source.count(old_glut_destroy) != 1:
-              raise SystemExit("Expected one generated _glutDestroyWindow implementation")
-          source = source.replace(old_glut_destroy, new_glut_destroy, 1)
+          source, glut_count = re.subn(glut_pattern, lambda _: glut_replacement, source, count=1)
+          if glut_count != 1:
+              raise SystemExit("Expected one generated _glutDestroyWindow implementation; found " + str(glut_count))
+
 
           if source.count("var _glFinish = () => GLctx.finish();") != 1:
               raise SystemExit("Expected one generated _glFinish implementation")
