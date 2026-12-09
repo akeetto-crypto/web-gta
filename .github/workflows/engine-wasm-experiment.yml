@@ -1004,10 +1004,22 @@ jobs:
         with:
           key: cryengine-emscripten-3.1.74
 
+      - name: Restore incremental CryEngine build cache
+        id: cryengine-build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            engine/build-wasm
+            engine/bin/wasm32-Release
+          key: cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-${{ github.run_id }}
+          restore-keys: |
+            cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-
+
       - name: Configure CryEngine for WebAssembly
         timeout-minutes: 15
         run: |
-          rm -rf engine/build-wasm
+          # Keep the restored Ninja/CMake tree; CMake and Ninja rebuild stale targets only.
+          mkdir -p engine/build-wasm engine/bin/wasm32-Release
           rm -f engine/bin/wasm32-Release/FarCry.js engine/bin/wasm32-Release/FarCry.wasm engine/bin/wasm32-Release/FarCry.data
           emcmake cmake -S engine -B engine/build-wasm -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -1024,6 +1036,15 @@ jobs:
         run: |
           set -o pipefail
           cmake --build engine/build-wasm --parallel 2 -- -k 0 2>&1 | tee engine/build-wasm/build.log
+
+      - name: Save incremental CryEngine build cache
+        if: always() && steps.cryengine-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            engine/build-wasm
+            engine/bin/wasm32-Release
+          key: cryengine-incremental-${{ runner.os }}-emsdk-3.1.74-${{ github.run_id }}
 
       - name: Bridge SDL GL current-context calls to the browser WebGL context
         run: |
