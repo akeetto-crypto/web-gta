@@ -1036,7 +1036,7 @@ jobs:
           new = """var _SDL_GL_MakeCurrent = (window, context) => {
             var current = Module['ctx'];
             var handle = current && current.canvas && current.canvas.GLctxObject && current.canvas.GLctxObject.handle;
-            if (handle && GL.makeContextCurrent(handle)) return 0;
+            if (handle && GL.makeContextCurrent(handle)) return 1;
             return -1;
           };"""
           if source.count(old) != 1:
