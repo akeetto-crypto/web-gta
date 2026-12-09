@@ -1142,8 +1142,8 @@ jobs:
               });
               return success ? 0 : -5;
             };"""
-          make_pattern = r"var _emscripten_webgl_make_context_current = \\(contextHandle\\) => \\{\\s*var success = GL\\.makeContextCurrent\\(contextHandle\\);\\s*return success \\? 0 : -5;\\s*\\};"
-          source, make_count = re.subn(make_pattern, lambda _: make_new, source, count=1)
+          make_pattern = r"var _emscripten_webgl_make_context_current = [(]contextHandle[)] => [{].*?var success = GL[.]makeContextCurrent[(]contextHandle[)];.*?return success [?] 0 : -5;.*?[}];"
+          source, make_count = re.subn(make_pattern, lambda _: make_new, source, count=1, flags=re.S)
           if make_count != 1:
               raise SystemExit("Expected one Emscripten WebGL make-current implementation; found " + str(make_count))
           path.write_text(source)
