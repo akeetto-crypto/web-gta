@@ -738,6 +738,59 @@ jobs:
 
           PY
 
+      - name: Guard CrySystem module factories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("engine/SourceCode/CrySystem/SystemInit.cpp")
+          source = path.read_text()
+
+          old_factory = '''\tpfnCreateNetwork=(PFNCREATENETWORK) CryGetProcAddress(m_dll.hNetwork,"CreateNetwork");
+          \tm_pNetwork=pfnCreateNetwork(this);'''
+          new_factory = '''\tpfnCreateNetwork=(PFNCREATENETWORK) CryGetProcAddress(m_dll.hNetwork,"CreateNetwork");
+          \tfprintf(stderr, "[network-init] handle=%p CreateNetwork=%p\\n", (void*)m_dll.hNetwork, (void*)pfnCreateNetwork);
+          \tif (!pfnCreateNetwork)
+          \t{
+          \t\tfprintf(stderr, "[network-init] CreateNetwork symbol lookup returned NULL\\n");
+          \t\tError("Error loading function CreateNetwork");
+          \t\treturn false;
+          \t}
+          \tfprintf(stderr, "[network-init] entering CreateNetwork\\n");
+          \tm_pNetwork=pfnCreateNetwork(this);
+          \tfprintf(stderr, "[network-init] returned from CreateNetwork network=%p\\n", (void*)m_pNetwork);'''
+          if source.count(old_factory) != 1:
+              raise SystemExit("Expected unchecked CreateNetwork factory call was not found exactly once")
+          source = source.replace(old_factory, new_factory, 1)
+
+          old_network_call = '''\t\tCryLogAlways("Network initialization");
+          \t\tInitNetwork();
+
+          \t\tm_pNetwork->SetLocalIP((char *)(CmdlineSink.m_sLocalIP.c_str()));'''
+          new_network_call = '''\t\tCryLogAlways("Network initialization");
+          \t\tif (!InitNetwork() || !m_pNetwork)
+          \t\t{
+          \t\t\tfprintf(stderr, "[network-init] initialization failed; stopping before SetLocalIP\\n");
+          \t\t\treturn false;
+          \t\t}
+          \t\tm_pNetwork->SetLocalIP((char *)(CmdlineSink.m_sLocalIP.c_str()));'''
+          if source.count(old_network_call) != 1:
+              raise SystemExit("Expected unchecked InitNetwork result was not found exactly once")
+          source = source.replace(old_network_call, new_network_call, 1)
+
+          old_font = '''\tm_pICryFont = pfnCreateCryFontInstance(this);
+          \tif(!pfnCreateCryFontInstance)'''
+          new_font = '''\tm_pICryFont = pfnCreateCryFontInstance(this);
+          \tfprintf(stderr, "[font-init] interface=%p\\n", (void*)m_pICryFont);
+          \tif(!m_pICryFont)'''
+          if source.count(old_font) != 1:
+              raise SystemExit("Expected incorrect CryFont result check was not found exactly once")
+          source = source.replace(old_font, new_font, 1)
+
+          path.write_text(source)
+          print("Guarded Network factory/result and corrected CryFont interface null check")
+          PY
+
       - name: Preflight legacy C++ and smart-pointer checks
         timeout-minutes: 5
         run: |
@@ -819,46 +872,45 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           path = Path("engine/bin/wasm32-Release/FarCry.js")
           source = path.read_text()
-          old = 'function errorCallback(e){var filename=UTF8ToString(handle+36);dlSetError(`\'Could not load dynamic lib: ${filename}\\n${e}`);callUserCallback(()=>getWasmTableEntry(onerror)(handle,user_data))}function successCallback(){callUserCallback(()=>getWasmTableEntry(onsuccess)(handle,user_data))}'
-          new = 'function errorCallback(e){var filename=UTF8ToString(handle+36);console.error("[dlopen] failed",filename,e,"onerror",onerror,"tableLength",wasmTable.length,"entryType",onerror>=0&&onerror<wasmTable.length?typeof wasmTable.get(onerror):"out-of-range");dlSetError(`\'Could not load dynamic lib: ${filename}\\n${e}`);if(onerror>=0&&onerror<wasmTable.length&&typeof wasmTable.get(onerror)==="function"){callUserCallback(()=>getWasmTableEntry(onerror)(handle,user_data))}else{console.error("[dlopen] invalid error callback",onerror)}}function successCallback(){var filename=UTF8ToString(handle+36);console.log("[dlopen] loaded",filename,"onsuccess",onsuccess);callUserCallback(()=>getWasmTableEntry(onsuccess)(handle,user_data))}'
-          if source.count(old) != 1:
-              raise SystemExit("Expected Emscripten dlopen callback block not found exactly once")
-          source = source.replace(old, new, 1)
-          old_load = 'function loadLibData(){if(handle){'
-          new_load = 'function loadLibData(){console.log("[dlopen] requesting",libName,"embedded",!!handle);if(handle){'
-          if source.count(old_load) != 1:
-              raise SystemExit("Expected Emscripten loadLibData function not found exactly once")
-          source = source.replace(old_load, new_load, 1)
 
-          old_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{return getWasmTableEntry(index)(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
-          new_invoke = 'function invoke_ii(index,a1){var sp=stackSave();try{var entry=getWasmTableEntry(index);if(typeof entry!=="function"){console.error("[indirect-call] invalid invoke_ii",{index,a1,tableLength:wasmTable.length,entry,mirrorLength:wasmTableMirror.length,stack:(new Error()).stack});throw new Error("Invalid WebAssembly function table entry: "+index)}return entry(a1)}catch(e){stackRestore(sp);if(e!==e+0)throw e;_setThrew(1,0)}}'
-          if source.count(old_invoke) != 1:
-              raise SystemExit("Expected Emscripten invoke_ii wrapper was not found exactly once")
-          source = source.replace(old_invoke, new_invoke, 1)
+          def replace_once(pattern, replacement, label):
+              global source
+              source, count = re.subn(pattern, replacement, source, count=1, flags=re.S)
+              if count != 1:
+                  raise SystemExit(f"Expected one match for {label}, found {count}")
 
-          # Capture the original stream-reader failure. Emscripten's default wrapper
-          # recursively nests the same URL and hides the underlying exception.
-          old_response = 'if(!response.ok){return Promise.reject(new Error(`${response.status}: ${response.url}`))}'
-          new_response = 'console.log("[data] response",response.status,response.headers.get("Content-Length"),response.url);if(!response.ok){return Promise.reject(new Error(`${response.status}: ${response.url}`))}'
-          if source.count(old_response) != 1:
-              raise SystemExit("Expected data package HTTP response check was not found exactly once")
-          source = source.replace(old_response, new_response, 1)
+          replace_once(
+              r'(function errorCallback\\(e\\)\\s*\\{\\s*var filename\\s*=\\s*UTF8ToString\\(handle\\s*\\+\\s*36\\);)',
+              r'\\1\\n        console.error("[dlopen] failed", filename, e, "onerror", onerror, "tableLength", wasmTable.length);',
+              "Emscripten dlopen error callback"
+          )
+          replace_once(
+              r'(function successCallback\\(\\)\\s*\\{)',
+              r'\\1\\n        var filename = UTF8ToString(handle + 36);\\n        console.log("[dlopen] loaded", filename, "onsuccess", onsuccess);',
+              "Emscripten dlopen success callback"
+          )
+          replace_once(
+              r'(function loadLibData\\(\\)\\s*\\{)',
+              r'\\1\\n        console.log("[dlopen] requesting", libName, "embedded", !!handle);',
+              "Emscripten loadLibData"
+          )
+          replace_once(
+              r'(function invoke_ii\\(index,a1\\)\\s*\\{\\s*var sp\\s*=\\s*stackSave\\(\\);\\s*try\\s*\\{\\s*)return getWasmTableEntry\\(index\\)\\(a1\\);',
+              r'\\1var entry = getWasmTableEntry(index); if (typeof entry !== "function") { console.error("[indirect-call] invalid invoke_ii", {index:index, a1:a1, tableLength:wasmTable.length, entry:entry, mirrorLength:wasmTableMirror.length, stack:(new Error()).stack}); throw new Error("Invalid WebAssembly function table entry: " + index); } return entry(a1);',
+              "Emscripten invoke_ii wrapper"
+          )
+          replace_once(
+              r'(function handleError\\(error\\)\\s*\\{)',
+              r'\\1\\n        console.error("[data] package error detail", error, error && error.stack, error && error.cause);',
+              "Emscripten data package error handler"
+          )
 
-          old_reader = 'const reader=response.body.getReader();const iterate=()=>reader.read().then(handleChunk).catch(cause=>Promise.reject(new Error(`Unexpected error while handling : ${response.url} ${cause}`,{cause})))'
-          new_reader = 'const reader=response.body.getReader();const iterate=()=>reader.read().then(handleChunk).catch(cause=>{console.error("[data] reader.read failed",cause,cause&&cause.stack);throw new Error(`Unexpected error while handling : ${response.url} ${cause}`,{cause})})'
-          if source.count(old_reader) != 1:
-              raise SystemExit("Expected Emscripten data stream reader was not found exactly once")
-          source = source.replace(old_reader, new_reader, 1)
-
-          old_error = 'function handleError(error){console.error("package error:",error)}'
-          new_error = 'function handleError(error){console.error("[data] package error:",error,error&&error.stack,error&&error.cause)}'
-          if source.count(old_error) != 1:
-              raise SystemExit("Expected Emscripten package error handler was not found exactly once")
-          source = source.replace(old_error, new_error, 1)
           path.write_text(source)
-          print("Instrumented dynamic library requests, HTTP response, and underlying data stream errors")
+          print("Instrumented Emscripten dynamic loading, indirect calls, and package errors")
           PY
 
       - name: Summarize compiler errors
